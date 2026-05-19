@@ -1,0 +1,15 @@
+[project]
+name = "activity-collector"
+version = "0.1.0"
+description = "Standalone Windows activity collector extracted from Activity Agent."
+requires-python = ">=3.10"
+dependencies = [
+    "pywin32>=306",
+    "mss>=9.0.1",
+    "Pillow>=10.0.0",
+    "ImageHash>=4.3.1",
+    "uiautomation>=2.0.20; platform_system == 'Windows'",
+]
+
+[project.scripts]
+activity-collector = "activity_collector.cli:main"

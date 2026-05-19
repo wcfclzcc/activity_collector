@@ -1,0 +1,680 @@
+--- activity_collector/cli.py ---
+from __future__ import annotations
+
+import argparse
+from dataclasses import replace
+from pathlib import Path
+
+from .agent import ActivityCollector, setup_logging
+from .config import Settings
+from .db import Database
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="activity-collector")
+    parser.add_argument("--db-path", type=Path)
+    parser.add_argument("--capture-root", type=Path)
+    parser.add_argument("--log-path", type=Path)
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run_parser = sub.add_parser("run", help="start collector")
+    run_parser.add_argument("--once", action="store_true", help="run a single poll loop for debugging")
+
+    sub.add_parser("init-db", help="initialize collector database")
+    return parser
+
+
+def resolve_settings(args: argparse.Namespace) -> Settings:
+    settings = Settings.from_env()
+    if args.db_path is not None:
+        settings = replace(settings, db_path=args.db_path)
+    if args.capture_root is not None:
+        settings = replace(settings, capture_root=args.capture_root)
+    if args.log_path is not None:
+        settings = replace(settings, log_path=args.log_path)
+    return settings
+
+
+def cmd_init_db(db: Database) -> int:
+    db.init_schema()
+    print(f"initialized database at {db.db_path}")
+    return 0
+
+
+def cmd_run(db: Database, settings: Settings, once: bool) -> int:
+    db.init_schema()
+    setup_logging(settings.log_path)
+    collector = ActivityCollector(db=db, settings=settings)
+    collector.run(once=once)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    settings = resolve_settings(args)
+    db = Database(settings.db_path)
+    try:
+        if args.command == "init-db":
+            return cmd_init_db(db)
+        if args.command == "run":
+            return cmd_run(db, settings, once=bool(args.once))
+        parser.error(f"unknown command: {args.command}")
+        return 2
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+--- activity_collector/db.py ---
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+from .models import FrameInput, FrameRegionInput, InteractionEventInput, RawEventInput, UIANodeInput, UIARunInput
+
+
+def to_iso(ts: datetime) -> str:
+    return ts.replace(microsecond=0).isoformat()
+
+
+def to_iso_ms(ts: datetime) -> str:
+    return ts.isoformat(timespec="milliseconds")
+
+
+class Database:
+    def __init__(self, db_path: Path):
+        self.db_path = db_path
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.db_path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON;")
+
+    def close(self) -> None:
+        self.conn.close()
+
+    @contextmanager
+    def transaction(self):
+        try:
+            yield
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+
+    def init_schema(self) -> None:
+        with self.transaction():
+            self.conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS raw_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts_start TEXT NOT NULL,
+                    ts_end TEXT,
+                    hwnd INTEGER NOT NULL,
+                    pid INTEGER NOT NULL,
+                    process_name TEXT NOT NULL,
+                    window_title TEXT NOT NULL,
+                    rect_l INTEGER NOT NULL,
+                    rect_t INTEGER NOT NULL,
+                    rect_r INTEGER NOT NULL,
+                    rect_b INTEGER NOT NULL,
+                    is_foreground INTEGER NOT NULL DEFAULT 1
+                );
+
+                CREATE TABLE IF NOT EXISTS frames (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts TEXT NOT NULL,
+                    event_id INTEGER NOT NULL,
+                    thumb_path TEXT NOT NULL,
+                    key_path TEXT,
+                    phash TEXT NOT NULL,
+                    diff_score INTEGER,
+                    is_keyframe INTEGER NOT NULL DEFAULT 0,
+                    note TEXT,
+                    FOREIGN KEY (event_id) REFERENCES raw_events(id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS interaction_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    event_id INTEGER,
+                    hwnd INTEGER,
+                    pid INTEGER,
+                    process_name TEXT,
+                    window_title TEXT,
+                    rect_l INTEGER,
+                    rect_t INTEGER,
+                    rect_r INTEGER,
+                    rect_b INTEGER,
+                    x INTEGER,
+                    y INTEGER,
+                    dx INTEGER,
+                    dy INTEGER,
+                    button TEXT,
+                    key TEXT,
+                    key_code INTEGER,
+                    text TEXT,
+                    modifiers TEXT,
+                    is_foreground INTEGER NOT NULL DEFAULT 1,
+                    FOREIGN KEY (event_id) REFERENCES raw_events(id) ON DELETE SET NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_interaction_events_ts
+                    ON interaction_events(ts);
+                CREATE INDEX IF NOT EXISTS idx_interaction_events_type_action
+                    ON interaction_events(event_type, action);
+                CREATE INDEX IF NOT EXISTS idx_interaction_events_event_id
+                    ON interaction_events(event_id);
+
+                CREATE TABLE IF NOT EXISTS frame_uia_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    frame_id INTEGER NOT NULL UNIQUE,
+                    ts TEXT NOT NULL,
+                    hwnd INTEGER NOT NULL,
+                    pid INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    error_code TEXT,
+                    error_message TEXT,
+                    detector_version TEXT NOT NULL,
+                    node_count INTEGER NOT NULL,
+                    source TEXT NOT NULL,
+                    FOREIGN KEY (frame_id) REFERENCES frames(id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS frame_uia_nodes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    run_id INTEGER NOT NULL,
+                    node_key TEXT NOT NULL,
+                    parent_node_key TEXT,
+                    depth INTEGER NOT NULL,
+                    control_type TEXT,
+                    name TEXT,
+                    automation_id TEXT,
+                    class_name TEXT,
+                    framework_id TEXT,
+                    is_offscreen INTEGER,
+                    rect_l INTEGER,
+                    rect_t INTEGER,
+                    rect_r INTEGER,
+                    rect_b INTEGER,
+                    FOREIGN KEY (run_id) REFERENCES frame_uia_runs(id) ON DELETE CASCADE,
+                    UNIQUE(run_id, node_key)
+                );
+
+                CREATE TABLE IF NOT EXISTS frame_regions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    frame_id INTEGER NOT NULL,
+                    region_type TEXT NOT NULL,
+                    rect_l INTEGER NOT NULL,
+                    rect_t INTEGER NOT NULL,
+                    rect_r INTEGER NOT NULL,
+                    rect_b INTEGER NOT NULL,
+                    coord_space TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    confidence REAL,
+                    FOREIGN KEY (frame_id) REFERENCES frames(id) ON DELETE CASCADE,
+                    UNIQUE(frame_id, region_type)
+                );
+                """
+            )
+
+    def insert_raw_event(self, event: RawEventInput) -> int:
+        cur = self.conn.execute(
+            """
+            INSERT INTO raw_events (
+                ts_start, ts_end, hwnd, pid, process_name, window_title,
+                rect_l, rect_t, rect_r, rect_b, is_foreground
+            ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                to_iso(event.ts_start),
+                event.hwnd,
+                event.pid,
+                event.process_name,
+                event.window_title,
+                event.rect_l,
+                event.rect_t,
+                event.rect_r,
+                event.rect_b,
+                event.is_foreground,
+            ),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def close_open_event(self, event_id: int, ts_end: datetime) -> None:
+        self.conn.execute(
+            "UPDATE raw_events SET ts_end = ? WHERE id = ? AND ts_end IS NULL",
+            (to_iso(ts_end), event_id),
+        )
+        self.conn.commit()
+
+    def insert_frame(self, frame: FrameInput) -> int:
+        cur = self.conn.execute(
+            """
+            INSERT INTO frames (
+                ts, event_id, thumb_path, key_path, phash, diff_score, is_keyframe, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                to_iso(frame.ts),
+                frame.event_id,
+                str(frame.thumb_path),
+                str(frame.key_path) if frame.key_path else None,
+                frame.phash,
+                frame.diff_score,
+                frame.is_keyframe,
+                frame.note,
+            ),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def insert_interaction_events(self, events: list[InteractionEventInput]) -> int:
+        if not events:
+            return 0
+        rows = [
+            (
+                to_iso_ms(event.ts),
+                event.event_type,
+                event.action,
+                event.event_id,
+                event.hwnd,
+                event.pid,
+                event.process_name,
+                event.window_title,
+                event.rect_l,
+                event.rect_t,
+                event.rect_r,
+                event.rect_b,
+                event.x,
+                event.y,
+                event.dx,
+                event.dy,
+                event.button,
+                event.key,
+                event.key_code,
+                event.text,
+                event.modifiers,
+                event.is_foreground,
+            )
+            for event in events
+        ]
+        self.conn.executemany(
+            """
+            INSERT INTO interaction_events (
+                ts, event_type, action, event_id, hwnd, pid, process_name, window_title,
+                rect_l, rect_t, rect_r, rect_b, x, y, dx, dy, button, key, key_code,
+                text, modifiers, is_foreground
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+        self.conn.commit()
+        return len(rows)
+
+    def insert_uia_run(self, run: UIARunInput, commit: bool = True) -> int:
+        cur = self.conn.execute(
+            """
+            INSERT INTO frame_uia_runs (
+                frame_id, ts, hwnd, pid, status, error_code, error_message,
+                detector_version, node_count, source
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run.frame_id,
+                to_iso(run.ts),
+                run.hwnd,
+                run.pid,
+                run.status,
+                run.error_code,
+                run.error_message,
+                run.detector_version,
+                run.node_count,
+                run.source,
+            ),
+        )
+        if commit:
+            self.conn.commit()
+        return int(cur.lastrowid)
+
+    def insert_uia_nodes(self, run_id: int, nodes: list[UIANodeInput], commit: bool = True) -> int:
+        if not nodes:
+            return 0
+        rows = [
+            (
+                run_id,
+                node.node_key,
+                node.parent_node_key,
+                node.depth,
+                node.control_type,
+                node.name,
+                node.automation_id,
+                node.class_name,
+                node.framework_id,
+                node.is_offscreen,
+                node.rect_l,
+                node.rect_t,
+                node.rect_r,
+                node.rect_b,
+            )
+            for node in nodes
+        ]
+        self.conn.executemany(
+            """
+            INSERT INTO frame_uia_nodes (
+                run_id, node_key, parent_node_key, depth, control_type, name,
+                automation_id, class_name, framework_id, is_offscreen,
+                rect_l, rect_t, rect_r, rect_b
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+        if commit:
+            self.conn.commit()
+        return len(rows)
+
+    def upsert_frame_regions(self, frame_id: int, regions: list[FrameRegionInput], commit: bool = True) -> None:
+        if not regions:
+            return
+        rows = [
+            (
+                frame_id,
+                region.region_type,
+                region.rect_l,
+                region.rect_t,
+                region.rect_r,
+                region.rect_b,
+                region.coord_space,
+                region.source,
+                region.confidence,
+            )
+            for region in regions
+        ]
+        self.conn.executemany(
+            """
+            INSERT INTO frame_regions (
+                frame_id, region_type, rect_l, rect_t, rect_r, rect_b,
+                coord_space, source, confidence
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(frame_id, region_type) DO UPDATE SET
+                rect_l = excluded.rect_l,
+                rect_t = excluded.rect_t,
+                rect_r = excluded.rect_r,
+                rect_b = excluded.rect_b,
+                coord_space = excluded.coord_space,
+                source = excluded.source,
+                confidence = excluded.confidence
+            """,
+            rows,
+        )
+        if commit:
+            self.conn.commit()
+
+    def persist_uia_analysis(
+        self,
+        run: UIARunInput,
+        nodes: list[UIANodeInput],
+        regions: list[FrameRegionInput],
+    ) -> int:
+        with self.transaction():
+            run_id = self.insert_uia_run(run, commit=False)
+            self.insert_uia_nodes(run_id, nodes, commit=False)
+            self.upsert_frame_regions(run.frame_id, regions, commit=False)
+        return run_id
+
+--- activity_collector/config.py ---
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+
+def _parse_int_set(raw: str) -> frozenset[int]:
+    values: set[int] = set()
+    for part in raw.split(","):
+        text = part.strip()
+        if not text:
+            continue
+        try:
+            values.add(int(text))
+        except ValueError:
+            continue
+    return frozenset(values)
+
+
+def _parse_name_set(raw: str) -> frozenset[str]:
+    return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+
+
+def _to_int_set(value: object) -> frozenset[int]:
+    if value is None:
+        return frozenset()
+    if isinstance(value, str):
+        return _parse_int_set(value)
+    if isinstance(value, list):
+        parsed: set[int] = set()
+        for item in value:
+            try:
+                parsed.add(int(item))
+            except (TypeError, ValueError):
+                continue
+        return frozenset(parsed)
+    return frozenset()
+
+
+def _to_name_set(value: object) -> frozenset[str]:
+    if value is None:
+        return frozenset()
+    if isinstance(value, str):
+        return _parse_name_set(value)
+    if isinstance(value, list):
+        return frozenset(str(item).strip().lower() for item in value if str(item).strip())
+    return frozenset()
+
+
+def _load_file_config(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        parsed = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _to_bool(value: object, *, default: bool) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value != 0
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in {"1", "true", "yes", "on"}:
+            return True
+        if text in {"0", "false", "no", "off"}:
+            return False
+    return default
+
+
+def _to_positive_int(value: object, *, default: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed > 0 else default
+
+
+def _to_bounded_int(value: object, *, default: int, minimum: int, maximum: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        parsed = default
+    return max(minimum, min(parsed, maximum))
+
+
+def _to_bounded_float(value: object, *, default: float, minimum: float, maximum: float) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        parsed = default
+    return max(minimum, min(parsed, maximum))
+
+
+@dataclass(frozen=True)
+class Settings:
+    poll_interval: float = 0.5
+    capture_interval: int = 60
+    hash_threshold: int = 6
+    thumb_width: int = 480
+    thumb_height: int = 270
+    jpeg_quality: int = 75
+    capture_scale_ratio: float = 1.0
+    uia_enabled: int = 1
+    uia_timeout_ms: int = 350
+    uia_max_nodes: int = 800
+    uia_min_content_area_ratio: float = 0.25
+    uia_detector_version: str = "uia_v1"
+    interaction_enabled: int = 1
+    interaction_mouse_move_enabled: int = 1
+    interaction_mouse_click_enabled: int = 1
+    interaction_mouse_scroll_enabled: int = 1
+    interaction_keyboard_enabled: int = 1
+    interaction_focus_enabled: int = 1
+    interaction_mouse_move_min_interval_ms: int = 250
+    interaction_keyboard_capture_text: int = 1
+    interaction_flush_interval_sec: float = 1.0
+    interaction_max_batch_size: int = 200
+    ignore_pids: frozenset[int] = frozenset()
+    ignore_process_names: frozenset[str] = frozenset()
+    db_path: Path = Path("data/activity.sqlite")
+    capture_root: Path = Path("captures")
+    log_path: Path = Path("logs/collector.log")
+
+    @property
+    def thumb_size(self) -> tuple[int, int]:
+        return (self.thumb_width, self.thumb_height)
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        config_path = Path(os.getenv("ACTIVITY_COLLECTOR_CONFIG_PATH", "activity_collector.config.json"))
+        file_cfg = _load_file_config(config_path)
+        capture_cfg = file_cfg.get("capture") if isinstance(file_cfg.get("capture"), dict) else {}
+        uia_cfg = file_cfg.get("uia") if isinstance(file_cfg.get("uia"), dict) else {}
+        interaction_cfg = file_cfg.get("interaction") if isinstance(file_cfg.get("interaction"), dict) else {}
+
+        return cls(
+            poll_interval=float(os.getenv("ACTIVITY_POLL_INTERVAL", file_cfg.get("poll_interval", 0.5))),
+            capture_interval=_to_positive_int(
+                os.getenv("ACTIVITY_CAPTURE_INTERVAL", capture_cfg.get("interval_sec", 60)),
+                default=60,
+            ),
+            hash_threshold=int(os.getenv("ACTIVITY_HASH_THRESHOLD", file_cfg.get("hash_threshold", 6))),
+            thumb_width=int(os.getenv("ACTIVITY_THUMB_WIDTH", file_cfg.get("thumb_width", 480))),
+            thumb_height=int(os.getenv("ACTIVITY_THUMB_HEIGHT", file_cfg.get("thumb_height", 270))),
+            jpeg_quality=_to_bounded_int(
+                os.getenv("ACTIVITY_JPEG_QUALITY", capture_cfg.get("jpeg_quality", 75)),
+                default=75,
+                minimum=40,
+                maximum=95,
+            ),
+            capture_scale_ratio=_to_bounded_float(
+                os.getenv("ACTIVITY_CAPTURE_SCALE_RATIO", capture_cfg.get("scale_ratio", 1.0)),
+                default=1.0,
+                minimum=0.7,
+                maximum=1.0,
+            ),
+            uia_enabled=int(_to_bool(os.getenv("ACTIVITY_UIA_ENABLED", uia_cfg.get("enabled", True)), default=True)),
+            uia_timeout_ms=int(os.getenv("ACTIVITY_UIA_TIMEOUT_MS", uia_cfg.get("timeout_ms", 350))),
+            uia_max_nodes=int(os.getenv("ACTIVITY_UIA_MAX_NODES", uia_cfg.get("max_nodes", 800))),
+            uia_min_content_area_ratio=float(
+                os.getenv("ACTIVITY_UIA_MIN_CONTENT_AREA_RATIO", uia_cfg.get("min_content_area_ratio", 0.25))
+            ),
+            uia_detector_version=str(
+                os.getenv("ACTIVITY_UIA_DETECTOR_VERSION", uia_cfg.get("detector_version", "uia_v1"))
+            ),
+            interaction_enabled=int(
+                _to_bool(os.getenv("ACTIVITY_INTERACTION_ENABLED", interaction_cfg.get("enabled", True)), default=True)
+            ),
+            interaction_mouse_move_enabled=int(
+                _to_bool(
+                    os.getenv("ACTIVITY_INTERACTION_MOUSE_MOVE_ENABLED", interaction_cfg.get("mouse_move_enabled", True)),
+                    default=True,
+                )
+            ),
+            interaction_mouse_click_enabled=int(
+                _to_bool(
+                    os.getenv("ACTIVITY_INTERACTION_MOUSE_CLICK_ENABLED", interaction_cfg.get("mouse_click_enabled", True)),
+                    default=True,
+                )
+            ),
+            interaction_mouse_scroll_enabled=int(
+                _to_bool(
+                    os.getenv("ACTIVITY_INTERACTION_MOUSE_SCROLL_ENABLED", interaction_cfg.get("mouse_scroll_enabled", True)),
+                    default=True,
+                )
+            ),
+            interaction_keyboard_enabled=int(
+                _to_bool(
+                    os.getenv("ACTIVITY_INTERACTION_KEYBOARD_ENABLED", interaction_cfg.get("keyboard_enabled", True)),
+                    default=True,
+                )
+            ),
+            interaction_focus_enabled=int(
+                _to_bool(
+                    os.getenv("ACTIVITY_INTERACTION_FOCUS_ENABLED", interaction_cfg.get("focus_enabled", True)),
+                    default=True,
+                )
+            ),
+            interaction_mouse_move_min_interval_ms=_to_positive_int(
+                os.getenv(
+                    "ACTIVITY_INTERACTION_MOUSE_MOVE_MIN_INTERVAL_MS",
+                    interaction_cfg.get("mouse_move_min_interval_ms", 250),
+                ),
+                default=250,
+            ),
+            interaction_keyboard_capture_text=int(
+                _to_bool(
+                    os.getenv(
+                        "ACTIVITY_INTERACTION_KEYBOARD_CAPTURE_TEXT",
+                        interaction_cfg.get("keyboard_capture_text", True),
+                    ),
+                    default=True,
+                )
+            ),
+            interaction_flush_interval_sec=_to_bounded_float(
+                os.getenv(
+                    "ACTIVITY_INTERACTION_FLUSH_INTERVAL_SEC",
+                    interaction_cfg.get("flush_interval_sec", 1.0),
+                ),
+                default=1.0,
+                minimum=0.1,
+                maximum=60.0,
+            ),
+            interaction_max_batch_size=_to_positive_int(
+                os.getenv(
+                    "ACTIVITY_INTERACTION_MAX_BATCH_SIZE",
+                    interaction_cfg.get("max_batch_size", 200),
+                ),
+                default=200,
+            ),
+            ignore_pids=_to_int_set(file_cfg.get("ignore_pids")),
+            ignore_process_names=_to_name_set(file_cfg.get("ignore_process_names")),
+            db_path=Path(os.getenv("ACTIVITY_DB_PATH", file_cfg.get("db_path", "data/activity.sqlite"))),
+            capture_root=Path(os.getenv("ACTIVITY_CAPTURE_ROOT", file_cfg.get("capture_root", "captures"))),
+            log_path=Path(os.getenv("ACTIVITY_LOG_PATH", file_cfg.get("log_path", "logs/collector.log"))),
+        )
+

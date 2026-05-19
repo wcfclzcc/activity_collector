@@ -1,0 +1,35 @@
+{
+  "ignore_pids": [],
+  "ignore_process_names": [],
+  "capture": {
+    "interval_sec": 60,
+    "jpeg_quality": 75,
+    "scale_ratio": 1.0
+  },
+  "poll_interval": 0.5,
+  "hash_threshold": 6,
+  "thumb_width": 480,
+  "thumb_height": 270,
+  "uia": {
+    "enabled": true,
+    "timeout_ms": 350,
+    "max_nodes": 800,
+    "min_content_area_ratio": 0.25,
+    "detector_version": "uia_v1"
+  },
+  "interaction": {
+    "enabled": true,
+    "mouse_move_enabled": true,
+    "mouse_click_enabled": true,
+    "mouse_scroll_enabled": true,
+    "keyboard_enabled": true,
+    "focus_enabled": true,
+    "mouse_move_min_interval_ms": 250,
+    "keyboard_capture_text": true,
+    "flush_interval_sec": 1.0,
+    "max_batch_size": 200
+  },
+  "db_path": "data/activity.sqlite",
+  "capture_root": "captures",
+  "log_path": "logs/collector.log"
+}
