@@ -9,7 +9,13 @@ dependencies = [
     "Pillow>=10.0.0",
     "ImageHash>=4.3.1",
     "uiautomation>=2.0.20; platform_system == 'Windows'",
+    "langgraph>=0.2",
+    "langchain-openai>=0.2",
+    "pydantic>=2.7",
+    "paddlepaddle>=2.6",
+    "paddleocr>=2.8",
 ]
 
 [project.scripts]
 activity-collector = "activity_collector.cli:main"
+activity-intelligence = "activity_intelligence.cli:main"

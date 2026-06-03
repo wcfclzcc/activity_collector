@@ -31,5 +31,12 @@
   },
   "db_path": "data/activity.sqlite",
   "capture_root": "captures",
-  "log_path": "logs/collector.log"
+  "log_path": "logs/collector.log",
+  "llm": {
+    "provider": "openai_compatible",
+    "timeout_sec": 60.0,
+    "max_retries": 2,
+    "temperature": 0.2,
+    "max_tool_rounds": 30
+  }
 }

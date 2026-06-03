@@ -19,10 +19,10 @@ pip install -r requirements.txt
 
 ## 配置
 
-复制示例配置：
+复制示例环境变量文件：
 
 ```bash
-cp activity_collector.config.example.json activity_collector.config.json
+cp .env.example .env
 ```
 
 默认输出：
@@ -38,7 +38,7 @@ SQLite 中的 `interaction_events` 表会保存交互事件：
 - 鼠标坐标、滚轮方向/距离、按键名、虚拟键码、可打印输入文本
 - 当前前台窗口的 hwnd、pid、进程名、标题和窗口矩形
 
-可以用环境变量覆盖：
+可以用 `.env` 或真实环境变量覆盖：
 
 - `ACTIVITY_COLLECTOR_CONFIG_PATH`
 - `ACTIVITY_DB_PATH`
@@ -58,6 +58,16 @@ SQLite 中的 `interaction_events` 表会保存交互事件：
 - `ACTIVITY_INTERACTION_FLUSH_INTERVAL_SEC`
 - `ACTIVITY_INTERACTION_MAX_BATCH_SIZE`
 
+LLM 相关变量建议放在 `.env` 里：
+
+- `OPENAI_API_KEY`
+- `ACTIVITY_LLM_PROVIDER`
+- `ACTIVITY_LLM_MODEL`
+- `ACTIVITY_LLM_BASE_URL`
+- `ACTIVITY_LLM_TIMEOUT_SEC`
+- `ACTIVITY_LLM_TEMPERATURE`
+- `ACTIVITY_LLM_MAX_TOOL_ROUNDS`
+
 ## 运行
 
 ```bash
@@ -74,4 +84,11 @@ python -m activity_collector.cli run --once
 
 ```bash
 python -m activity_collector.cli init-db
+```
+
+询问本地活动分析 Agent：
+
+```bash
+python -m activity_collector.cli ask "给我今天的日报"
+python -m activity_intelligence.cli "最近 3 天项目进展到哪了"
 ```

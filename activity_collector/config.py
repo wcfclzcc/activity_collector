@@ -60,6 +60,28 @@ def _load_file_config(path: Path) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
+def _load_dotenv(path: Path) -> None:
+    if not path.exists():
+        return
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        os.environ[key] = _strip_dotenv_value(value.strip())
+
+
 def _to_bool(value: object, *, default: bool) -> bool:
     if value is None:
         return default
@@ -74,6 +96,12 @@ def _to_bool(value: object, *, default: bool) -> bool:
         if text in {"0", "false", "no", "off"}:
             return False
     return default
+
+
+def _strip_dotenv_value(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        value = value[1:-1]
+    return value.replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t")
 
 
 def _to_positive_int(value: object, *, default: int) -> int:
@@ -98,6 +126,18 @@ def _to_bounded_float(value: object, *, default: float, minimum: float, maximum:
     except (TypeError, ValueError):
         parsed = default
     return max(minimum, min(parsed, maximum))
+
+
+@dataclass(frozen=True)
+class LLMSettings:
+    provider: str = "openai_compatible"
+    model: str = ""
+    base_url: str = ""
+    api_key_env: str = "OPENAI_API_KEY"
+    timeout_sec: float = 60.0
+    max_retries: int = 2
+    temperature: float = 0.2
+    max_tool_rounds: int = 4
 
 
 @dataclass(frozen=True)
@@ -129,6 +169,7 @@ class Settings:
     db_path: Path = Path("data/activity.sqlite")
     capture_root: Path = Path("captures")
     log_path: Path = Path("logs/collector.log")
+    llm: LLMSettings = LLMSettings()
 
     @property
     def thumb_size(self) -> tuple[int, int]:
@@ -136,11 +177,41 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        _load_dotenv(Path(".env"))
         config_path = Path(os.getenv("ACTIVITY_COLLECTOR_CONFIG_PATH", "activity_collector.config.json"))
         file_cfg = _load_file_config(config_path)
         capture_cfg = file_cfg.get("capture") if isinstance(file_cfg.get("capture"), dict) else {}
         uia_cfg = file_cfg.get("uia") if isinstance(file_cfg.get("uia"), dict) else {}
         interaction_cfg = file_cfg.get("interaction") if isinstance(file_cfg.get("interaction"), dict) else {}
+        llm_cfg = file_cfg.get("llm") if isinstance(file_cfg.get("llm"), dict) else {}
+        llm_settings = LLMSettings(
+            provider=str(os.getenv("ACTIVITY_LLM_PROVIDER", llm_cfg.get("provider", "openai_compatible"))),
+            model=str(os.getenv("ACTIVITY_LLM_MODEL", llm_cfg.get("model", ""))),
+            base_url=str(os.getenv("ACTIVITY_LLM_BASE_URL", llm_cfg.get("base_url", ""))),
+            api_key_env=str(os.getenv("ACTIVITY_LLM_API_KEY_ENV", llm_cfg.get("api_key_env", "OPENAI_API_KEY"))),
+            timeout_sec=_to_bounded_float(
+                os.getenv("ACTIVITY_LLM_TIMEOUT_SEC", llm_cfg.get("timeout_sec", 60.0)),
+                default=60.0,
+                minimum=1.0,
+                maximum=1200.0,
+            ),
+            max_retries=_to_bounded_int(
+                os.getenv("ACTIVITY_LLM_MAX_RETRIES", llm_cfg.get("max_retries", 2)),
+                default=2,
+                minimum=0,
+                maximum=10,
+            ),
+            temperature=_to_bounded_float(
+                os.getenv("ACTIVITY_LLM_TEMPERATURE", llm_cfg.get("temperature", 0.2)),
+                default=0.2,
+                minimum=0.0,
+                maximum=2.0,
+            ),
+            max_tool_rounds=_to_positive_int(
+                os.getenv("ACTIVITY_LLM_MAX_TOOL_ROUNDS", llm_cfg.get("max_tool_rounds", 4)),
+                default=4,
+            ),
+        )
 
         return cls(
             poll_interval=float(os.getenv("ACTIVITY_POLL_INTERVAL", file_cfg.get("poll_interval", 0.5))),
@@ -242,4 +313,5 @@ class Settings:
             db_path=Path(os.getenv("ACTIVITY_DB_PATH", file_cfg.get("db_path", "data/activity.sqlite"))),
             capture_root=Path(os.getenv("ACTIVITY_CAPTURE_ROOT", file_cfg.get("capture_root", "captures"))),
             log_path=Path(os.getenv("ACTIVITY_LOG_PATH", file_cfg.get("log_path", "logs/collector.log"))),
+            llm=llm_settings,
         )

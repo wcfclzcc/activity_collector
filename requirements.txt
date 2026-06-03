@@ -3,3 +3,6 @@ mss>=9.0.1
 Pillow>=10.0.0
 ImageHash>=4.3.1
 uiautomation>=2.0.20; platform_system == "Windows"
+langgraph>=0.2
+langchain-openai>=0.2
+pydantic>=2.7
