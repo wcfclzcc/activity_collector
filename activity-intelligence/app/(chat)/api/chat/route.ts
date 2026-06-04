@@ -1,17 +1,7 @@
 import { NextResponse } from "next/server";
 import { runAgent } from "@/lib/ai/agent";
+import { createConversation, updateConversation, createMessage } from "@/lib/db/queries";
 import { nanoid } from "nanoid";
-
-// PostgreSQL 对话历史（可选）
-let dbQueries: typeof import("@/lib/db/queries") | null = null;
-
-if (process.env.DATABASE_URL) {
-  try {
-    dbQueries = await import("@/lib/db/queries");
-  } catch {
-    console.warn("[Chat API] PostgreSQL 连接失败");
-  }
-}
 
 export async function POST(request: Request) {
   console.log("[Chat API] === 收到 POST 请求 ===");
@@ -20,20 +10,39 @@ export async function POST(request: Request) {
     const { messages } = body;
     console.log("[Chat API] 消息数量:", messages?.length);
 
-    // 从 messages 数组中提取最后一条用户消息
+    // 从 messages 数组中提取所有消息
     let question = "";
+    const allMessages: Array<{ role: string; content: string }> = [];
 
     if (messages?.length) {
-      const lastUserMessage = messages.filter((m: any) => m.role === "user").pop();
-      if (lastUserMessage?.parts) {
-        const textParts = lastUserMessage.parts.filter((p: any) => p.type === "text");
-        question = textParts.map((p: any) => p.text).join("");
-      } else if (lastUserMessage?.content) {
-        question = lastUserMessage.content;
+      for (const m of messages) {
+        let content = "";
+        if (m.parts) {
+          const textParts = m.parts.filter((p: any) => p.type === "text");
+          content = textParts.map((p: any) => p.text).join("");
+        } else if (m.content) {
+          content = m.content;
+        }
+
+        if (content.trim()) {
+          allMessages.push({ role: m.role, content });
+        }
+      }
+
+      // 获取最后一条用户消息
+      const lastUserMessage = [...messages].reverse().find((m: any) => m.role === "user");
+      if (lastUserMessage) {
+        if (lastUserMessage.parts) {
+          const textParts = lastUserMessage.parts.filter((p: any) => p.type === "text");
+          question = textParts.map((p: any) => p.text).join("");
+        } else if (lastUserMessage.content) {
+          question = lastUserMessage.content;
+        }
       }
     }
 
     console.log("[Chat API] 提取到问题:", question);
+    console.log("[Chat API] 历史消息数:", allMessages.length);
 
     if (!question) {
       console.log("[Chat API] 没有用户消息内容");
@@ -42,17 +51,35 @@ export async function POST(request: Request) {
 
     const conversationId = nanoid();
 
-    // 保存对话记录（如果 PostgreSQL 可用）
-    if (dbQueries) {
-      try {
-        await dbQueries.createConversation(conversationId, question);
-      } catch (e) {
-        console.warn("[Chat API] 对话记录保存失败:", e);
+    // 保存对话记录和历史消息
+    try {
+      await createConversation(conversationId, question);
+
+      // 保存所有历史消息
+      for (const msg of allMessages) {
+        await createMessage(
+          nanoid(),
+          conversationId,
+          msg.role as "user" | "assistant",
+          msg.role === "user" ? "thinking" : "answer",
+          msg.content
+        );
       }
+
+      console.log("[Chat API] 对话记录已保存:", conversationId, "消息数:", allMessages.length);
+    } catch (e) {
+      console.warn("[Chat API] 对话记录保存失败:", e);
     }
 
     // 运行 Agent
     const { response } = await runAgent(question, conversationId);
+
+    // 更新对话状态
+    try {
+      await updateConversation(conversationId, { status: "completed" });
+    } catch (e) {
+      console.warn("[Chat API] 对话状态更新失败:", e);
+    }
 
     return response;
   } catch (error) {

@@ -94,9 +94,13 @@ def get_foreground_window_info() -> WindowInfo | None:
     if not hwnd:
         return None
 
-    title = win32gui.GetWindowText(hwnd) or ""
-    rect = win32gui.GetWindowRect(hwnd)
-    _, pid = win32process.GetWindowThreadProcessId(hwnd)
+    try:
+        title = win32gui.GetWindowText(hwnd) or ""
+        rect = win32gui.GetWindowRect(hwnd)
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+    except Exception:
+        # 窗口句柄在获取信息前已失效（窗口关闭或切换太快）
+        return None
 
     return WindowInfo(
         hwnd=int(hwnd),

@@ -18,8 +18,8 @@
 
 **Purpose**: 安装依赖，创建项目结构
 
-- [ ] T001 在 pyproject.toml 中添加 paddlepaddle 和 paddleocr 依赖
-- [ ] T002 在 activity_intelligence/ 目录下创建新模块文件：cache.py, privacy.py, ocr.py, project.py, task_detector.py, focus_analyzer.py, session_reconstructor.py, report_generator.py
+- [x] T001 在 pyproject.toml 中添加 paddlepaddle 和 paddleocr 依赖
+- [x] T002 在 activity_intelligence/ 目录下创建新模块文件：cache.py, privacy.py, ocr.py, project.py, task_detector.py, focus_analyzer.py, session_reconstructor.py, report_generator.py
 
 ---
 
@@ -31,24 +31,24 @@
 
 ### 数据模型
 
-- [ ] T003 [P] 在 activity_intelligence/models.py 中新增 CacheEntry dataclass
-- [ ] T004 [P] 在 activity_intelligence/models.py 中新增 ProjectConfig dataclass
-- [ ] T005 [P] 在 activity_intelligence/models.py 中新增 TaskDetection dataclass
-- [ ] T006 [P] 在 activity_intelligence/models.py 中新增 FocusBlock 和 FocusAnalysis dataclass
-- [ ] T007 [P] 在 activity_intelligence/models.py 中新增 WorkSession, DailyReport, ProjectProgressReport, BlogDraft, TaskReview dataclass
+- [x] T003 [P] 在 activity_intelligence/models.py 中新增 CacheEntry dataclass
+- [x] T004 [P] 在 activity_intelligence/models.py 中新增 ProjectConfig dataclass
+- [x] T005 [P] 在 activity_intelligence/models.py 中新增 TaskDetection dataclass
+- [x] T006 [P] 在 activity_intelligence/models.py 中新增 FocusBlock 和 FocusAnalysis dataclass
+- [x] T007 [P] 在 activity_intelligence/models.py 中新增 WorkSession, DailyReport, ProjectProgressReport, BlogDraft, TaskReview dataclass
 
 ### 缓存层
 
-- [ ] T008 在 activity_intelligence/cache.py 中实现 CacheManager 类：create_cache_table() 创建 tool_result_cache 表，generate_cache_key() 计算 SHA1 缓存键，fetch() 查询缓存，upsert() 写入/更新缓存，invalidate() 失效缓存
+- [x] T008 在 activity_intelligence/cache.py 中实现 CacheManager 类：create_cache_table() 创建 tool_result_cache 表，generate_cache_key() 计算 SHA1 缓存键，fetch() 查询缓存，upsert() 写入/更新缓存，invalidate() 失效缓存
 
 ### 隐私脱敏
 
-- [ ] T009 在 activity_intelligence/privacy.py 中实现 PrivacyFilter 类：mask_sensitive_text() 脱敏敏感文本，is_sensitive_app() 检查敏感应用黑名单，is_sensitive_domain() 检查敏感域名黑名单，filter_sensitive_data() 过滤发送给 LLM 的数据
+- [x] T009 在 activity_intelligence/privacy.py 中实现 PrivacyFilter 类：mask_sensitive_text() 脱敏敏感文本，is_sensitive_app() 检查敏感应用黑名单，is_sensitive_domain() 检查敏感域名黑名单，filter_sensitive_data() 过滤发送给 LLM 的数据
 
 ### 工具注册
 
-- [ ] T010 在 activity_intelligence/tools.py 的 ActivityTools 类中注册新工具：为 getBrowserContext, getDevContext, ocrScreenshots, deduplicateScreenshots, clusterTimeline, extractTextContext, identifyProject, detectOpenTasks, analyzeFocusTime, reconstructWorkSession, generateDailyReport, generateProjectProgress, generateBlogDraft, generateTaskReview 添加工具方法骨架（返回 "not implemented" 占位）
-- [ ] T011 在 activity_intelligence/langchain_tools.py 中为所有新工具添加 LangChain StructuredTool 适配（Pydantic schema 定义）
+- [x] T010 在 activity_intelligence/tools.py 的 ActivityTools 类中注册新工具：为 getBrowserContext, getDevContext, ocrScreenshots, deduplicateScreenshots, clusterTimeline, extractTextContext, identifyProject, detectOpenTasks, analyzeFocusTime, reconstructWorkSession, generateDailyReport, generateProjectProgress, generateBlogDraft, generateTaskReview 添加工具方法骨架（返回 "not implemented" 占位）
+- [x] T011 在 activity_intelligence/langchain_tools.py 中为所有新工具添加 LangChain StructuredTool 适配（Pydantic schema 定义）
 
 **Checkpoint**: 基础层完成，可以开始用户故事实现
 
@@ -62,22 +62,22 @@
 
 ### 实现
 
-- [ ] T012 [P] [US1] 在 activity_intelligence/ocr.py 中实现 OCREngine 类：init_engine() 初始化 PaddleOCR 单例，ocr_image() 对 PIL.Image 做 OCR 返回结构化结果（text, confidence），ocr_file() 对文件路径做 OCR
-- [ ] T013 [P] [US1] 在 activity_intelligence/task_detector.py 中实现 TaskDetector 类：TODO_KEYWORDS 和 DONE_KEYWORDS 关键词集合，scan_text() 扫描文本返回 TaskDetection 列表，_check_done_nearby() 邻近检查区分完成/未完成
-- [ ] T014 [P] [US1] 在 activity_intelligence/focus_analyzer.py 中实现 FocusAnalyzer 类：analyze() 方法基于窗口事件计算 FocusAnalysis，_build_focus_blocks() 构建专注块，_detect_distractions() 检测分心时段
-- [ ] T015 [US1] 在 activity_intelligence/repository.py 中扩展 ActivityRepository：新增 search_windows_by_process() 按进程名搜索窗口事件，新增 get_interaction_stats() 获取交互统计
-- [ ] T016 [US1] 在 activity_intelligence/tools.py 中实现 ocrScreenshots 工具：接收 screenshot_ids，先查缓存，未命中则调用 OCREngine，结果写入缓存
-- [ ] T017 [US1] 在 activity_intelligence/tools.py 中实现 deduplicateScreenshots 工具：基于 frames 表 phash 字段去重，复用 ImageHash 比较逻辑
-- [ ] T018 [US1] 在 activity_intelligence/tools.py 中实现 clusterTimeline 工具：在 repository.build_timeline() 基础上按 purpose 参数使用不同聚合策略（daily_report 模式按时间连续性+应用+窗口主题切分）
-- [ ] T019 [US1] 在 activity_intelligence/tools.py 中实现 extractTextContext 工具：从多种来源（window_title, keyboard, ocr 等）提取文本上下文
-- [ ] T020 [US1] 在 activity_intelligence/tools.py 中实现 detectOpenTasks 工具：调用 TaskDetector 扫描窗口标题和键盘文本，返回 TaskDetection 列表
-- [ ] T021 [US1] 在 activity_intelligence/tools.py 中实现 analyzeFocusTime 工具：调用 FocusAnalyzer 分析专注时间
-- [ ] T022 [US1] 在 activity_intelligence/report_generator.py 中实现 ReportGenerator 类：generate_daily_report() 组合时间线、活动片段、待办、专注时间生成 DailyReport
-- [ ] T023 [US1] 在 activity_intelligence/tools.py 中实现 generateDailyReport 工具：调用 ReportGenerator 生成日报，结果缓存
-- [ ] T024 [US1] 在 activity_intelligence/composer.py 中扩展 compose_daily_report()：将 DailyReport 渲染为中文 Markdown 格式
-- [ ] T025 [US1] 在 activity_intelligence/prompts.py 中更新 SYSTEM_PROMPT：添加日报生成相关的工具调用规则和输出格式指导
-- [ ] T026 [US1] 在 activity_intelligence/agent.py 中更新工具注册列表：将新工具添加到 LangGraph ReAct agent 的工具列表中
-- [ ] T027 [US1] 在 activity_intelligence/langchain_tools.py 中确保所有 US1 工具的 LangChain StructuredTool 适配完整
+- [x] T012 [P] [US1] 在 activity_intelligence/ocr.py 中实现 OCREngine 类：init_engine() 初始化 PaddleOCR 单例，ocr_image() 对 PIL.Image 做 OCR 返回结构化结果（text, confidence），ocr_file() 对文件路径做 OCR
+- [x] T013 [P] [US1] 在 activity_intelligence/task_detector.py 中实现 TaskDetector 类：TODO_KEYWORDS 和 DONE_KEYWORDS 关键词集合，scan_text() 扫描文本返回 TaskDetection 列表，_check_done_nearby() 邻近检查区分完成/未完成
+- [x] T014 [P] [US1] 在 activity_intelligence/focus_analyzer.py 中实现 FocusAnalyzer 类：analyze() 方法基于窗口事件计算 FocusAnalysis，_build_focus_blocks() 构建专注块，_detect_distractions() 检测分心时段
+- [x] T015 [US1] 在 activity_intelligence/repository.py 中扩展 ActivityRepository：新增 search_windows_by_process() 按进程名搜索窗口事件，新增 get_interaction_stats() 获取交互统计
+- [x] T016 [US1] 在 activity_intelligence/tools.py 中实现 ocrScreenshots 工具：接收 screenshot_ids，先查缓存，未命中则调用 OCREngine，结果写入缓存
+- [x] T017 [US1] 在 activity_intelligence/tools.py 中实现 deduplicateScreenshots 工具：基于 frames 表 phash 字段去重，复用 ImageHash 比较逻辑
+- [x] T018 [US1] 在 activity_intelligence/tools.py 中实现 clusterTimeline 工具：在 repository.build_timeline() 基础上按 purpose 参数使用不同聚合策略（daily_report 模式按时间连续性+应用+窗口主题切分）
+- [x] T019 [US1] 在 activity_intelligence/tools.py 中实现 extractTextContext 工具：从多种来源（window_title, keyboard, ocr 等）提取文本上下文
+- [x] T020 [US1] 在 activity_intelligence/tools.py 中实现 detectOpenTasks 工具：调用 TaskDetector 扫描窗口标题和键盘文本，返回 TaskDetection 列表
+- [x] T021 [US1] 在 activity_intelligence/tools.py 中实现 analyzeFocusTime 工具：调用 FocusAnalyzer 分析专注时间
+- [x] T022 [US1] 在 activity_intelligence/report_generator.py 中实现 ReportGenerator 类：generate_daily_report() 组合时间线、活动片段、待办、专注时间生成 DailyReport
+- [x] T023 [US1] 在 activity_intelligence/tools.py 中实现 generateDailyReport 工具：调用 ReportGenerator 生成日报，结果缓存
+- [x] T024 [US1] 在 activity_intelligence/composer.py 中扩展 compose_daily_report()：将 DailyReport 渲染为中文 Markdown 格式
+- [x] T025 [US1] 在 activity_intelligence/prompts.py 中更新 SYSTEM_PROMPT：添加日报生成相关的工具调用规则和输出格式指导
+- [x] T026 [US1] 在 activity_intelligence/agent.py 中更新工具注册列表：将新工具添加到 LangGraph ReAct agent 的工具列表中
+- [x] T027 [US1] 在 activity_intelligence/langchain_tools.py 中确保所有 US1 工具的 LangChain StructuredTool 适配完整
 
 **Checkpoint**: 用户可以运行 `activity-intelligence "生成今天的日报"` 并获得完整日报输出
 
@@ -91,15 +91,15 @@
 
 ### 实现
 
-- [ ] T028 [P] [US2] 在 activity_intelligence/project.py 中实现 ProjectManager 类：load_config() 从 projects.json 加载项目配置，identify_project() 按优先级匹配项目（用户别名 > 文件路径 > 窗口标题/URL > 应用名），match_path_pattern() 路径模式匹配
-- [ ] T029 [US2] 在 activity_intelligence/repository.py 中扩展 ActivityRepository：新增 search_events_by_keywords() 按关键词搜索事件，新增 aggregate_by_project() 按项目聚合活动
-- [ ] T030 [US2] 在 activity_intelligence/tools.py 中实现 getBrowserContext 工具：从 raw_events 中筛选浏览器进程窗口事件，从窗口标题提取 URL 和页面标题
-- [ ] T031 [US2] 在 activity_intelligence/tools.py 中实现 getDevContext 工具：从 raw_events 中筛选开发工具进程，从窗口标题提取文件路径和仓库信息
-- [ ] T032 [US2] 在 activity_intelligence/tools.py 中实现 identifyProject 工具：调用 ProjectManager.identify_project() 匹配项目
-- [ ] T033 [US2] 在 activity_intelligence/report_generator.py 中实现 generate_project_progress() 方法：组合搜索结果、项目归属、待办生成 ProjectProgressReport
-- [ ] T034 [US2] 在 activity_intelligence/tools.py 中实现 generateProjectProgress 工具：调用 ReportGenerator 生成项目进度报告
-- [ ] T035 [US2] 在 activity_intelligence/composer.py 中扩展 compose_project_progress()：将 ProjectProgressReport 渲染为中文 Markdown
-- [ ] T036 [US2] 在 activity_intelligence/prompts.py 中更新 SYSTEM_PROMPT：添加项目进度分析相关的工具调用规则
+- [x] T028 [P] [US2] 在 activity_intelligence/project.py 中实现 ProjectManager 类：load_config() 从 projects.json 加载项目配置，identify_project() 按优先级匹配项目（用户别名 > 文件路径 > 窗口标题/URL > 应用名），match_path_pattern() 路径模式匹配
+- [x] T029 [US2] 在 activity_intelligence/repository.py 中扩展 ActivityRepository：新增 search_events_by_keywords() 按关键词搜索事件，新增 aggregate_by_project() 按项目聚合活动
+- [x] T030 [US2] 在 activity_intelligence/tools.py 中实现 getBrowserContext 工具：从 raw_events 中筛选浏览器进程窗口事件，从窗口标题提取 URL 和页面标题
+- [x] T031 [US2] 在 activity_intelligence/tools.py 中实现 getDevContext 工具：从 raw_events 中筛选开发工具进程，从窗口标题提取文件路径和仓库信息
+- [x] T032 [US2] 在 activity_intelligence/tools.py 中实现 identifyProject 工具：调用 ProjectManager.identify_project() 匹配项目
+- [x] T033 [US2] 在 activity_intelligence/report_generator.py 中实现 generate_project_progress() 方法：组合搜索结果、项目归属、待办生成 ProjectProgressReport
+- [x] T034 [US2] 在 activity_intelligence/tools.py 中实现 generateProjectProgress 工具：调用 ReportGenerator 生成项目进度报告
+- [x] T035 [US2] 在 activity_intelligence/composer.py 中扩展 compose_project_progress()：将 ProjectProgressReport 渲染为中文 Markdown
+- [x] T036 [US2] 在 activity_intelligence/prompts.py 中更新 SYSTEM_PROMPT：添加项目进度分析相关的工具调用规则
 
 **Checkpoint**: 用户可以查询任意项目进度并获得结构化报告
 
@@ -113,12 +113,12 @@
 
 ### 实现
 
-- [ ] T037 [US3] 在 activity_intelligence/task_detector.py 中扩展 TaskDetector：新增 scan_window_titles() 批量扫描窗口标题，新增 scan_keyboard_texts() 扫描键盘输入文本块，新增 check_completion_status() 检查待办后续完成情况
-- [ ] T038 [US3] 在 activity_intelligence/repository.py 中扩展 ActivityRepository：新增 get_keyboard_text_blocks() 聚合键盘输入为文本块
-- [ ] T039 [US3] 在 activity_intelligence/tools.py 中扩展 detectOpenTasks 工具：支持 sources 参数（window_title / keyboard / ocr），调用 TaskDetector 的对应方法
-- [ ] T040 [US3] 在 activity_intelligence/report_generator.py 中实现 generate_task_review() 方法：组合待办检测结果和完成状态检查生成 TaskReview
-- [ ] T041 [US3] 在 activity_intelligence/tools.py 中实现 generateTaskReview 工具：调用 ReportGenerator 生成待办回顾
-- [ ] T042 [US3] 在 activity_intelligence/composer.py 中扩展 compose_task_review()：将 TaskReview 渲染为中文 Markdown
+- [x] T037 [US3] 在 activity_intelligence/task_detector.py 中扩展 TaskDetector：新增 scan_window_titles() 批量扫描窗口标题，新增 scan_keyboard_texts() 扫描键盘输入文本块，新增 check_completion_status() 检查待办后续完成情况
+- [x] T038 [US3] 在 activity_intelligence/repository.py 中扩展 ActivityRepository：新增 get_keyboard_text_blocks() 聚合键盘输入为文本块
+- [x] T039 [US3] 在 activity_intelligence/tools.py 中扩展 detectOpenTasks 工具：支持 sources 参数（window_title / keyboard / ocr），调用 TaskDetector 的对应方法
+- [x] T040 [US3] 在 activity_intelligence/report_generator.py 中实现 generate_task_review() 方法：组合待办检测结果和完成状态检查生成 TaskReview
+- [x] T041 [US3] 在 activity_intelligence/tools.py 中实现 generateTaskReview 工具：调用 ReportGenerator 生成待办回顾
+- [x] T042 [US3] 在 activity_intelligence/composer.py 中扩展 compose_task_review()：将 TaskReview 渲染为中文 Markdown
 
 **Checkpoint**: 用户可以查找遗忘事项并获得分类结果（高置信度待办、可能遗漏、已完成）
 
@@ -132,11 +132,11 @@
 
 ### 实现
 
-- [ ] T043 [US4] 在 activity_intelligence/session_reconstructor.py 中实现 SessionReconstructor 类：reconstruct() 方法还原连续工作过程，_find_work_sessions() 识别连续工作段（跳过中断），_build_problem_timeline() 构建问题排查时间线
-- [ ] T044 [US4] 在 activity_intelligence/tools.py 中实现 reconstructWorkSession 工具：调用 SessionReconstructor 还原工作会话
-- [ ] T045 [US4] 在 activity_intelligence/report_generator.py 中实现 generate_blog_draft() 方法：基于工作会话重建结果生成 BlogDraft
-- [ ] T046 [US4] 在 activity_intelligence/tools.py 中实现 generateBlogDraft 工具：调用 ReportGenerator 生成博客草稿
-- [ ] T047 [US4] 在 activity_intelligence/composer.py 中扩展 compose_blog_draft()：将 BlogDraft 渲染为中文 Markdown
+- [x] T043 [US4] 在 activity_intelligence/session_reconstructor.py 中实现 SessionReconstructor 类：reconstruct() 方法还原连续工作过程，_find_work_sessions() 识别连续工作段（跳过中断），_build_problem_timeline() 构建问题排查时间线
+- [x] T044 [US4] 在 activity_intelligence/tools.py 中实现 reconstructWorkSession 工具：调用 SessionReconstructor 还原工作会话
+- [x] T045 [US4] 在 activity_intelligence/report_generator.py 中实现 generate_blog_draft() 方法：基于工作会话重建结果生成 BlogDraft
+- [x] T046 [US4] 在 activity_intelligence/tools.py 中实现 generateBlogDraft 工具：调用 ReportGenerator 生成博客草稿
+- [x] T047 [US4] 在 activity_intelligence/composer.py 中扩展 compose_blog_draft()：将 BlogDraft 渲染为中文 Markdown
 
 **Checkpoint**: 用户可以要求生成技术博客并获得结构化草稿
 
@@ -150,8 +150,8 @@
 
 ### 实现
 
-- [ ] T048 [US5] 在 activity_intelligence/tools.py 中完善 analyzeFocusTime 工具实现：支持 group_by 参数（app / project / domain / activity_type），输出完整的 FocusAnalysis
-- [ ] T049 [US5] 在 activity_intelligence/composer.py 中扩展 compose_focus_analysis()：将 FocusAnalysis 渲染为中文 Markdown，包含时间分布图表和分心提示
+- [x] T048 [US5] 在 activity_intelligence/tools.py 中完善 analyzeFocusTime 工具实现：支持 group_by 参数（app / project / domain / activity_type），输出完整的 FocusAnalysis
+- [x] T049 [US5] 在 activity_intelligence/composer.py 中扩展 compose_focus_analysis()：将 FocusAnalysis 渲染为中文 Markdown，包含时间分布图表和分心提示
 
 **Checkpoint**: 用户可以进行时间复盘并获得专注时间分析
 
@@ -161,12 +161,12 @@
 
 **Purpose**: 跨用户故事的改进和完善
 
-- [ ] T050 [P] 在 activity_intelligence/cache.py 中完善缓存失效策略：实现 source_data_version 比对，实现 TTL 过期清理，实现写入时显式失效
-- [ ] T051 [P] 在 activity_intelligence/privacy.py 中完善隐私保护：实现密码框检测跳过，实现 LLM 发送前数据脱敏
-- [ ] T052 在 activity_intelligence/serializers.py 中为所有新增模型添加 JSON 序列化支持
-- [ ] T053 在 activity_intelligence/cli.py 中更新 CLI 帮助信息和示例
-- [ ] T054 更新 specs/001-activity-intelligence/quickstart.md 中的验证步骤
-- [ ] T055 端到端验证：运行 quickstart.md 中的所有示例命令，确认输出正确
+- [x] T050 [P] 在 activity_intelligence/cache.py 中完善缓存失效策略：实现 source_data_version 比对，实现 TTL 过期清理，实现写入时显式失效
+- [x] T051 [P] 在 activity_intelligence/privacy.py 中完善隐私保护：实现密码框检测跳过，实现 LLM 发送前数据脱敏
+- [x] T052 在 activity_intelligence/serializers.py 中为所有新增模型添加 JSON 序列化支持
+- [x] T053 在 activity_intelligence/cli.py 中更新 CLI 帮助信息和示例
+- [x] T054 更新 specs/001-activity-intelligence/quickstart.md 中的验证步骤
+- [x] T055 端到端验证：运行 quickstart.md 中的所有示例命令，确认输出正确
 
 ---
 

@@ -24,13 +24,16 @@ export function SidebarHistory({ className }: SidebarHistoryProps) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    console.log("[Sidebar] 组件挂载，开始加载历史");
     fetchHistory();
   }, []);
 
   const fetchHistory = async () => {
     try {
+      console.log("[Sidebar] 请求 /api/history");
       const response = await fetch("/api/history?limit=50");
       const data = await response.json();
+      console.log("[Sidebar] 历史数据:", data);
       setConversations(data.conversations || []);
     } catch (error) {
       console.error("Failed to fetch history:", error);

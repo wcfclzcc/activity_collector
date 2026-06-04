@@ -6,8 +6,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from activity_intelligence import ActivityIntelligenceAgent
-from activity_intelligence.agent import AgentPlanningError, LLMConfigurationError, LLMRequestError
+from activity_intelligence0 import ActivityIntelligenceAgent
+from activity_intelligence0.agent import AgentPlanningError, LLMConfigurationError, LLMRequestError
 from .agent import ActivityCollector, setup_logging
 from .config import Settings
 from .db import Database

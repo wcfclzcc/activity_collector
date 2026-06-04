@@ -5,6 +5,8 @@ import { SYSTEM_PROMPT, USER_PROMPT_TEMPLATE } from "./prompts";
 import type { ToolContext } from "@/types/tools";
 import { ActivityRepository, initDatabase } from "@/lib/repository";
 import { parseTimeRange } from "@/lib/time-parser";
+import { updateConversation, createMessage } from "@/lib/db/queries";
+import { nanoid } from "nanoid";
 
 export interface AgentResult {
   response: Response;
@@ -624,7 +626,7 @@ export async function runAgent(
   const model = getModel();
   const tools = createToolDefinitions(context);
 
-  // 直接使用 streamText 返回 Response（和 chatbot 一致的格式）
+  // 使用 streamText 并在 onFinish 中保存回复
   const result = streamText({
     model,
     system: SYSTEM_PROMPT,
@@ -637,6 +639,19 @@ export async function runAgent(
         toolCalls: event.toolCalls?.length || 0,
         toolResults: event.toolResults?.length || 0,
       });
+    },
+    onFinish: async ({ text }) => {
+      // 流结束后保存 AI 回复到数据库
+      console.log("[Agent] 流结束，保存回复，长度:", text?.length);
+      if (text) {
+        try {
+          await createMessage(nanoid(), conversationId, "assistant", "answer", text);
+          await updateConversation(conversationId, { status: "completed", answer: text });
+          console.log("[Agent] 回复已保存");
+        } catch (e) {
+          console.error("[Agent] 保存回复失败:", e);
+        }
+      }
     },
   });
 
