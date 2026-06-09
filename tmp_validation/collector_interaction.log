@@ -1,4 +1,0 @@
-2026-05-18 11:50:58,503 INFO activity_collector - collector started
-2026-05-18 11:50:58,862 INFO activity_collector - uia analyzed frame_id=1 status=error node_count=0 elapsed_ms=0 source=fallback_window_rect
-2026-05-18 11:50:58,869 INFO activity_collector - persisted interaction events count=1
-2026-05-18 11:50:58,873 INFO activity_collector - collector stopped

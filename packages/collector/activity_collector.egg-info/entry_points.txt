@@ -1,0 +1,2 @@
+[console_scripts]
+activity-collector = activity_collector.cli:main

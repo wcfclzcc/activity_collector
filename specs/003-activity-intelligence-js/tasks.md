@@ -18,7 +18,7 @@
 
 **Purpose**: 创建项目结构和基础配置
 
-- [x] T001 创建 activity-intelligence/ 目录结构和 package.json
+- [x] T001 创建 apps/web/ 目录结构和 package.json
 - [x] T002 初始化 Next.js 16 项目配置（next.config.ts, tsconfig.json, .env.example）
 - [x] T003 [P] 配置 Biome 代码检查工具（biome.jsonc）
 - [x] T004 [P] 配置 Tailwind CSS 4（postcss.config.ts, tailwind.config.ts）

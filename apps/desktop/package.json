@@ -1,0 +1,27 @@
+{
+  "name": "activity-intelligence-desktop",
+  "version": "1.0.0",
+  "description": "Activity Intelligence Desktop Client",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "tsx scripts/dev.ts",
+    "build:collector": "python scripts/build-collector.py",
+    "build:web": "node scripts/build-web.js",
+    "build": "npm run build:collector && npm run build:web && tsc && electron-builder --win --x64",
+    "build:electron": "tsc && electron-builder --win --x64",
+    "lint": "eslint src/",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "tree-kill": "^1.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "33.4.11",
+    "electron-builder": "^25.0.0",
+    "eslint": "^9.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

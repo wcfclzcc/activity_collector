@@ -6,7 +6,7 @@
 ## 前置条件
 
 - Node.js 22+
-- pnpm 10+
+- npm 10+
 - 已有 activity_collector 采集的 SQLite 数据库
 - 已有 captures/ 截图目录
 
@@ -15,8 +15,8 @@
 ### 1. 安装依赖
 
 ```bash
-cd activity-intelligence
-pnpm install
+cd apps/web
+npm install --legacy-peer-deps
 ```
 
 ### 2. 配置环境变量
@@ -31,23 +31,22 @@ cp .env.example .env.local
 
 ```env
 # 数据库路径（activity_collector 采集的数据）
-DATABASE_PATH=../data/activity.sqlite
+DATABASE_PATH=../../data/activity.sqlite
 
 # 截图目录
-CAPTURE_ROOT=../captures
+CAPTURE_ROOT=../../captures
 
 # LLM 配置（复用 chatbot/ 的 AI Gateway）
-OPENAI_API_KEY=your_api_key_here
-AI_GATEWAY_API_KEY=your_gateway_key_here
 
 # 可选：指定模型
-DEFAULT_MODEL=deepseek/deepseek-chat
 ```
+
+LLM API Key、模型、Base URL、温度和工具轮次通过桌面端设置页配置，保存到 `%APPDATA%\activity-intelligence\llm.config.json`。
 
 ### 3. 运行数据库迁移
 
 ```bash
-pnpm db:migrate
+npm run db:migrate
 ```
 
 这会：
@@ -57,10 +56,10 @@ pnpm db:migrate
 ### 4. 启动开发服务器
 
 ```bash
-pnpm dev
+npm run dev
 ```
 
-访问 http://localhost:3000
+访问 http://localhost:3002
 
 ### 5. 使用
 
@@ -81,7 +80,7 @@ pnpm dev
 ## 项目结构
 
 ```
-activity-intelligence/
+apps/web/
 ├── app/                  # Next.js 页面和 API
 ├── components/           # UI 组件
 ├── lib/                  # 核心逻辑
@@ -97,22 +96,21 @@ activity-intelligence/
 
 ```bash
 # 开发
-pnpm dev              # 启动开发服务器
-pnpm build            # 构建生产版本
-pnpm start            # 启动生产服务器
+npm run dev           # 启动开发服务器
+npm run build         # 构建生产版本
+npm run start         # 启动生产服务器
 
 # 数据库
-pnpm db:migrate       # 运行迁移
-pnpm db:studio        # 打开 Drizzle Studio
-pnpm db:push          # 推送 schema 变更
+npm run db:migrate    # 运行迁移
+npm run db:studio     # 打开 Drizzle Studio
+npm run db:push       # 推送 schema 变更
 
 # 测试
-pnpm test             # 运行测试
-pnpm test:ui          # 打开测试 UI
+npm run test          # 运行测试
 
 # 代码质量
-pnpm check            # 运行 Biome 检查
-pnpm fix              # 自动修复
+npm run check         # 运行 Biome 检查
+npm run fix           # 自动修复
 ```
 
 ## 故障排除

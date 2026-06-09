@@ -1,0 +1,47 @@
+appId: com.activity-intelligence.app
+productName: Activity Intelligence
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+
+extraResources:
+  - from: ../web/.next/standalone
+    to: standalone
+    filter:
+      - "**/*"
+      - "!.next/cache/**"
+  - from: ../web/.next/static
+    to: standalone/.next/static
+  - from: ../web/public
+    to: standalone/public
+  - from: dist/collector/activity-collector.exe
+    to: collector/activity-collector.exe
+
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**/*"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+  artifactName: "${productName}-${version}-Setup.${ext}"
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  allowElevation: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Activity Intelligence
+  deleteAppDataOnUninstall: false
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  include: installer.nsh

@@ -6,7 +6,7 @@
 
 ## Summary
 
-将 Python 的 `activity_intelligence` 模块完全重写为 TypeScript，基于 `chatbot/` 项目结构创建独立的 Next.js 模块 `activity-intelligence/`。使用 Vercel AI Gateway 调用 LLM，Tesseract.js 实现 OCR，对话历史存储在 SQLite 新表中。
+将 Python 的 `activity_intelligence` 模块完全重写为 TypeScript，基于 `chatbot/` 项目结构创建 Next.js Web 模块 `apps/web/`。该 Web 模块由 Electron 主应用 `apps/desktop/` 管理，Python 采集器位于 `packages/collector/`。使用 Vercel AI Gateway 调用 LLM，Tesseract.js 实现 OCR，对话历史存储在 SQLite 新表中。
 
 ## Technical Context
 
@@ -52,7 +52,7 @@ specs/003-activity-intelligence-js/
 ### Source Code (repository root)
 
 ```text
-activity-intelligence/          # 新模块（与 chatbot/ 平级）
+apps/web/                       # Next.js Web/Agent UI 模块
 ├── package.json
 ├── next.config.ts
 ├── tsconfig.json
@@ -127,7 +127,7 @@ activity-intelligence/          # 新模块（与 chatbot/ 平级）
     └── integration/            # 集成测试
 ```
 
-**Structure Decision**: 在项目根目录创建独立的 `activity-intelligence/` 目录，与 `chatbot/` 平级。参考 `chatbot/` 的 App Router 结构，复用其 UI 组件和布局模式。
+**Structure Decision**: 使用应用/包分层结构。Electron 主应用位于 `apps/desktop/`，Next.js Web/Agent UI 位于 `apps/web/`，Python 采集器位于 `packages/collector/`。桌面应用是产品入口，Web 和采集器是由其管理的模块；Web 仍参考 `chatbot/` 的 App Router 结构，复用其 UI 组件和布局模式。
 
 ## Complexity Tracking
 

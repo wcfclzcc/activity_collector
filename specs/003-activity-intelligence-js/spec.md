@@ -29,7 +29,7 @@ python -m activity_intelligence.cli "生成5-18到5-21的汇总周报"
 ### Session 2026-06-02
 
 - Q: 对话历史存储方式？ → A: SQLite 新表，在现有 activity.sqlite 中添加 conversations 和 messages 表
-- Q: 新模块位置？ → A: 根目录新文件夹，创建 `activity-intelligence/` 与 `chatbot/` 平级
+- Q: 新模块位置？ → A: Web 模块位于 `apps/web/`，由 Electron 主应用 `apps/desktop/` 管理
 - Q: LLM 提供商？ → A: Vercel AI Gateway，复用 chatbot/ 配置，支持多模型切换
 - Q: Python 工具重写范围？ → A: 全部工具，完整重写所有 20+ 个工具
 - Q: 截图 OCR 实现？ → A: Tesseract.js，纯 JS 实现的 OCR，本地运行
@@ -161,7 +161,7 @@ python -m activity_intelligence.cli "生成5-18到5-21的汇总周报"
 
 ## Assumptions
 
-- 新模块位于 `activity-intelligence/` 目录，与 `chatbot/` 平级
+- Web 模块位于 `apps/web/`，采集器位于 `packages/collector/`，Electron 主应用位于 `apps/desktop/`
 - 参考 `chatbot/` 项目结构，复用其组件和布局模式
 - 使用相同的 SQLite 数据库（activity_collector 采集的数据）
 - 对话历史存储在 SQLite 新表中（conversations、messages）

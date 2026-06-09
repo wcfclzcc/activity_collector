@@ -18,7 +18,7 @@ pip install paddlepaddle paddleocr
 
 ## 配置
 
-在 `activity_collector.config.json` 中确认 LLM 配置：
+在 `%APPDATA%\activity-intelligence\activity_collector.config.json` 中确认 LLM 配置：
 
 ```json
 {
@@ -26,7 +26,7 @@ pip install paddlepaddle paddleocr
     "provider": "openai_compatible",
     "model": "your-model-name",
     "base_url": "http://localhost:11434/v1",
-    "api_key_env": "OPENAI_API_KEY",
+    "api_key": "sk-...",
     "max_tool_rounds": 8
   }
 }

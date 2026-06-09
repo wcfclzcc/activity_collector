@@ -1,0 +1,24 @@
+{
+  "name": "activity-collector-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "install:all": "node scripts/install.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "npm --prefix apps/web run dev",
+    "dev:web:script": "node scripts/dev.mjs --web-only",
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs",
+    "build:web": "npm --prefix apps/web run build",
+    "build:desktop": "npm --prefix apps/desktop run build:electron",
+    "build:collector": "node scripts/build.mjs --skip-web --skip-desktop",
+    "typecheck": "npm --prefix apps/desktop exec tsc -- --project tsconfig.json && npm --prefix apps/web exec tsc -- --noEmit",
+    "check": "npm --prefix apps/web run check",
+    "check:web": "npm --prefix apps/web run check",
+    "doctor": "node scripts/doctor.mjs",
+    "clean": "node scripts/clean.mjs",
+    "clean:all": "node scripts/clean.mjs --deps --legacy",
+    "test:web": "npm --prefix apps/web run test",
+    "test:desktop": "npm --prefix apps/desktop run test"
+  }
+}

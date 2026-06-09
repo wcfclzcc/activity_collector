@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: activity-collector
+Version: 0.1.0
+Summary: Standalone Windows activity collector — captures foreground window events, screenshots, and UIA metadata.
+Requires-Python: >=3.10
+Requires-Dist: pywin32>=306
+Requires-Dist: mss>=9.0.1
+Requires-Dist: Pillow>=10.0.0
+Requires-Dist: ImageHash>=4.3.1
+Requires-Dist: uiautomation>=2.0.20; platform_system == "Windows"

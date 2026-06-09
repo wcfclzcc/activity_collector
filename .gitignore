@@ -3,7 +3,6 @@ __pycache__/
 .venv/
 .env
 .env.*
-!.env.example
 !apps/web/.env.example
 data/
 captures/
@@ -35,5 +34,6 @@ electron-app-fresh/
 .aider*
 .mcp*
 AGENTS.md
+CLAUDE.md
 CLAUDE.local.md
 claude_desktop_config.json
