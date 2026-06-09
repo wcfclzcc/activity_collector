@@ -3,7 +3,37 @@ __pycache__/
 .venv/
 .env
 .env.*
-activity_collector.config.json
+!.env.example
+!apps/web/.env.example
 data/
 captures/
 logs/
+tmp_validation/
+tmp*
+
+# Electron
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/desktop/release/
+apps/desktop/out/
+
+# Web
+apps/web/node_modules/
+apps/web/.next/
+apps/web/tsconfig.tsbuildinfo
+
+# Legacy local runtime artifacts left behind by the pre-reorg layout
+activity-intelligence/node_modules/
+electron-app-fresh/
+
+# AI assistant local artifacts/configs
+.claude/
+.agents/
+.cursor/
+.windsurf/
+.continue/
+.aider*
+.mcp*
+AGENTS.md
+CLAUDE.local.md
+claude_desktop_config.json
