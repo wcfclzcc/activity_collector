@@ -1,25 +1,46 @@
 __pycache__/
 *.py[cod]
 .venv/
+*.egg-info/
 .env
 .env.*
 !apps/web/.env.example
 data/
+apps/data/
 captures/
 logs/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 tmp_validation/
 tmp*
+
+# Node.js / TypeScript
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# Universal
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
 
 # Electron
 apps/desktop/node_modules/
 apps/desktop/dist/
 apps/desktop/release/
 apps/desktop/out/
+apps/desktop/.native-build/
+apps/desktop/*.pem
 
 # Web
 apps/web/node_modules/
 apps/web/.next/
 apps/web/tsconfig.tsbuildinfo
+apps/web/.vercel/
 
 # Legacy local runtime artifacts left behind by the pre-reorg layout
 activity-intelligence/node_modules/
@@ -37,3 +58,7 @@ AGENTS.md
 CLAUDE.md
 CLAUDE.local.md
 claude_desktop_config.json
+
+# Local app config exported from desktop runtime
+llm.config.json
+activity_collector.config.json

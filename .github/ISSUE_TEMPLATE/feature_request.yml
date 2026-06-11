@@ -1,0 +1,26 @@
+name: 功能建议
+description: 提出一个明确的改进建议。
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 背景问题
+      description: 这个建议要解决什么使用场景或限制？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 你希望项目如何改进？
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: 隐私影响
+      description: 这个功能是否会采集、保存、展示或发送更多用户活动数据？
+    validations:
+      required: true
