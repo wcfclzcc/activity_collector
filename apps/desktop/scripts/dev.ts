@@ -218,6 +218,18 @@ async function startNextDev(
         });
     };
 
+    const handleNextOutput = (msg: string) => {
+      rememberOutput(msg);
+      log('next', msg);
+      if (msg.includes('Another next dev server is already running')) {
+        fail(`Next.js refused to start because another dev server is already running.\n${msg}`);
+        return;
+      }
+      if (msg.includes('Ready') || msg.includes('ready')) {
+        confirmReady();
+      }
+    };
+
     const timeout = setTimeout(() => {
       fail(
         `Next.js dev server was not ready within ${timeoutMs}ms on port ${port}.\nRecent output:\n${recentOutput.join('\n')}`,
@@ -239,25 +251,14 @@ async function startNextDev(
     nextProcess.stdout?.on('data', (data) => {
       const msg = data.toString().trim();
       if (msg) {
-        rememberOutput(msg);
-        log('next', msg);
-        if (msg.includes('Ready') || msg.includes('ready')) {
-          confirmReady();
-        }
+        handleNextOutput(msg);
       }
     });
 
     nextProcess.stderr?.on('data', (data) => {
       const msg = data.toString().trim();
       if (msg) {
-        rememberOutput(msg);
-        log('next', msg);
-        if (msg.includes('Another next dev server is already running')) {
-          fail(`Next.js refused to start because another dev server is already running.\n${msg}`);
-        }
-        if (msg.includes('Ready') || msg.includes('ready')) {
-          confirmReady();
-        }
+        handleNextOutput(msg);
       }
     });
 

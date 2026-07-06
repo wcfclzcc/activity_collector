@@ -25,6 +25,21 @@ describe('startNextDev', () => {
       }),
     ).rejects.toThrow(/exited before listening/);
   });
+
+  it('rejects when Next reports another dev server on stdout', async () => {
+    const port = await findAvailablePort(42120);
+
+    await expect(
+      startNextDev(port, storagePaths, {
+        command: process.execPath,
+        args: [
+          '-e',
+          "console.log(Buffer.from('QW5vdGhlciBuZXh0IGRldiBzZXJ2ZXIgaXMgYWxyZWFkeSBydW5uaW5nLiAtIExvY2FsOiBodHRwOi8vbG9jYWxob3N0OjMwMDI=','base64').toString());setTimeout(function(){},5000);",
+        ],
+        timeoutMs: 5000,
+      }),
+    ).rejects.toThrow(/another dev server is already running/);
+  });
 });
 
 describe('findAvailablePort', () => {
