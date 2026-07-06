@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import type { TimeRange, DataProfile, TimelineSegment } from "./activity";
+import type { DataProfile, TimelineSegment, TimeRange } from "./activity";
 
 export interface ToolDefinition {
   name: string;
@@ -28,10 +28,25 @@ export interface ToolResult {
 export interface ToolContext {
   db: Database.Database;
   captureRoot: string;
+  permissions: AnalysisPermissions;
   now?: Date;
   ranges: Map<string, TimeRange>;
   profiles: Map<string, DataProfile>;
   timelines: Map<string, TimelineSegment[]>;
+}
+
+export interface AnalysisPermissions {
+  ocr: {
+    enabled: boolean;
+    allowSensitiveApps: boolean;
+    deniedAppPatterns: string[];
+  };
+  tools: {
+    screenshotEvidence: boolean;
+    browserContext: boolean;
+    devContext: boolean;
+    interactionText: boolean;
+  };
 }
 
 export type ToolName =
@@ -56,4 +71,6 @@ export type ToolName =
   | "generateBlogDraft"
   | "generateTaskReview";
 
-export type ToolHandler = (args: Record<string, unknown>) => Promise<Record<string, unknown>> | Record<string, unknown>;
+export type ToolHandler = (
+  args: Record<string, unknown>,
+) => Promise<Record<string, unknown>> | Record<string, unknown>;

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 // 对话表
 export const conversations = sqliteTable("conversations", {
@@ -12,9 +12,7 @@ export const conversations = sqliteTable("conversations", {
   status: text("status", { enum: ["pending", "completed", "failed"] })
     .default("pending")
     .notNull(),
-  createdAt: text("created_at")
-    .default("datetime('now')")
-    .notNull(),
+  createdAt: text("created_at").default("datetime('now')").notNull(),
   updatedAt: text("updated_at"),
 });
 
@@ -26,15 +24,23 @@ export const messages = sqliteTable("messages", {
     .references(() => conversations.id),
   role: text("role", { enum: ["user", "assistant", "tool"] }).notNull(),
   type: text("type", {
-    enum: ["thinking", "tool_call", "tool_result", "answer"],
+    enum: [
+      "thinking",
+      "planning",
+      "plan",
+      "plan_step",
+      "tool_call",
+      "tool_result",
+      "synthesis",
+      "verification",
+      "answer",
+    ],
   }).notNull(),
   content: text("content").notNull(),
   toolName: text("tool_name"),
-  toolInput: text("tool_input"),      // JSON 字符串
-  toolOutput: text("tool_output"),    // JSON 字符串
-  createdAt: text("created_at")
-    .default("datetime('now')")
-    .notNull(),
+  toolInput: text("tool_input"), // JSON 字符串
+  toolOutput: text("tool_output"), // JSON 字符串
+  createdAt: text("created_at").default("datetime('now')").notNull(),
 });
 
 // 分析缓存表
@@ -45,10 +51,8 @@ export const analysisCache = sqliteTable("analysis_cache", {
   inputHash: text("input_hash"),
   timeRangeStart: text("time_range_start"),
   timeRangeEnd: text("time_range_end"),
-  queryConditions: text("query_conditions"),  // JSON 字符串
-  result: text("result").notNull(),            // JSON 字符串
-  createdAt: text("created_at")
-    .default("datetime('now')")
-    .notNull(),
+  queryConditions: text("query_conditions"), // JSON 字符串
+  result: text("result").notNull(), // JSON 字符串
+  createdAt: text("created_at").default("datetime('now')").notNull(),
   version: text("version").default("1.0"),
 });

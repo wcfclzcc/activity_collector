@@ -1,9 +1,10 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "./schema";
-import { resolve, join, dirname } from "path";
-import { existsSync, mkdirSync } from "fs";
+import { requireExistingFileEnv } from "../runtime-config";
 import { runWebMigrations } from "./migrations";
+import * as schema from "./schema";
 
 let db: ReturnType<typeof drizzle<typeof schema>> | null = null;
 let sqlite: Database.Database | null = null;
@@ -12,27 +13,22 @@ function getDefaultDbPath(): string {
   // Electron 通过环境变量传递已解析的数据根目录。
   const electronDataRoot = process.env.ELECTRON_USER_DATA;
   if (electronDataRoot) {
-    const dataDir = join(electronDataRoot, "data");
-    if (!existsSync(dataDir)) {
-      mkdirSync(dataDir, { recursive: true });
+    const dbPath = join(electronDataRoot, "data", "activity.sqlite");
+    if (!existsSync(dbPath)) {
+      throw new Error(`ELECTRON_USER_DATA does not contain activity database: ${dbPath}`);
     }
-    return join(dataDir, "activity.sqlite");
+    return dbPath;
   }
 
-  // 开发模式或非 Electron 环境，使用相对路径。
-  return resolve(process.cwd(), "../data/activity.sqlite");
+  return requireExistingFileEnv("DATABASE_PATH");
 }
 
 export function getDb() {
   if (db) return db;
 
-  const dbPath = process.env.DATABASE_PATH || getDefaultDbPath();
-
-  // 确保数据库目录存在
-  const dir = dirname(dbPath);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-  }
+  const dbPath = process.env.DATABASE_PATH
+    ? requireExistingFileEnv("DATABASE_PATH")
+    : getDefaultDbPath();
 
   sqlite = new Database(dbPath);
 

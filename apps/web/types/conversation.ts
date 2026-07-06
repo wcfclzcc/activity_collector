@@ -15,7 +15,16 @@ export interface Message {
   id: string;
   conversationId: string;
   role: "user" | "assistant" | "tool";
-  type: "thinking" | "tool_call" | "tool_result" | "answer";
+  type:
+    | "thinking"
+    | "planning"
+    | "plan"
+    | "plan_step"
+    | "tool_call"
+    | "tool_result"
+    | "synthesis"
+    | "verification"
+    | "answer";
   content: string;
   toolName: string | null;
   toolInput: Record<string, unknown> | null;

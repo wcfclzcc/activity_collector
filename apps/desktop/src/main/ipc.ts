@@ -1,11 +1,15 @@
 import { ipcMain, BrowserWindow, app, dialog } from 'electron';
+import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { promisify } from 'util';
 import { ProcessManager } from './process-manager';
 import { ConfigManager } from './config';
 import { Logger } from './logger';
 import { getCollectorConfigPath, getDefaultCollectorConfig, getLegacyCollectorConfigPath, resolveCollectorStoragePaths } from './paths';
-import { AppConfig, CollectorConfig, LogEntry, UpdateInfo } from '../shared/types';
+import { AppConfig, CollectorConfig, LogEntry, RunningApplication, UpdateInfo } from '../shared/types';
+
+const execFileAsync = promisify(execFile);
 
 function mergeCollectorConfig(partial: Partial<CollectorConfig>): CollectorConfig {
   const defaults = getDefaultCollectorConfig();
@@ -27,33 +31,33 @@ export function loadCollectorConfig(): CollectorConfig {
       ? legacyConfigPath
       : configPath;
 
-  try {
-    if (fs.existsSync(sourcePath)) {
-      const data = fs.readFileSync(sourcePath, 'utf-8');
-      const config = mergeCollectorConfig(JSON.parse(data));
-      const resolvedStoragePaths = resolveCollectorStoragePaths(config);
-      const normalizedConfig = {
-        ...config,
-        storage_root: resolvedStoragePaths.dataRoot,
-        db_path: resolvedStoragePaths.dbPath,
-        capture_root: resolvedStoragePaths.captureRoot,
-        log_path: resolvedStoragePaths.logPath,
-      };
-      if (sourcePath !== configPath ||
-        config.storage_root !== normalizedConfig.storage_root ||
-        config.db_path !== normalizedConfig.db_path ||
-        config.capture_root !== normalizedConfig.capture_root ||
-        config.log_path !== normalizedConfig.log_path) {
-        saveCollectorConfig(normalizedConfig);
+  if (fs.existsSync(sourcePath)) {
+    const data = fs.readFileSync(sourcePath, 'utf-8');
+    const config = mergeCollectorConfig(JSON.parse(data));
+    const resolvedStoragePaths = resolveCollectorStoragePaths(config);
+    const normalizedConfig = {
+      ...config,
+      storage_root: resolvedStoragePaths.dataRoot,
+      db_path: resolvedStoragePaths.dbPath,
+      capture_root: resolvedStoragePaths.captureRoot,
+      log_path: resolvedStoragePaths.logPath,
+    };
+    if (sourcePath !== configPath ||
+      config.storage_root !== normalizedConfig.storage_root ||
+      config.db_path !== normalizedConfig.db_path ||
+      config.capture_root !== normalizedConfig.capture_root ||
+      config.log_path !== normalizedConfig.log_path) {
+      if (!saveCollectorConfig(normalizedConfig)) {
+        throw new Error('配置保存失败');
       }
-      return normalizedConfig;
     }
-  } catch (error) {
-    console.error('Failed to load collector config:', error);
-    return mergeCollectorConfig({});
+    return normalizedConfig;
   }
+
   const config = mergeCollectorConfig({});
-  saveCollectorConfig(config);
+  if (!saveCollectorConfig(config)) {
+    throw new Error('配置保存失败');
+  }
   return config;
 }
 
@@ -70,6 +74,124 @@ function saveCollectorConfig(config: CollectorConfig): boolean {
     console.error('Failed to save collector config:', error);
     return false;
   }
+}
+
+function normalizeProcessName(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) {
+    throw new Error('进程名称为空');
+  }
+  return text.toLowerCase().endsWith('.exe') ? text : `${text}.exe`;
+}
+
+function normalizeDisplayName(value: unknown, processName: string): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text || processName;
+}
+
+function parseRunningApplications(raw: string): RunningApplication[] {
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) {
+    throw new Error('进程列表返回格式错误：期望数组');
+  }
+
+  const appsByProcessName = new Map<string, RunningApplication>();
+
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') {
+      throw new Error('进程列表包含无效条目');
+    }
+    const record = item as Record<string, unknown>;
+    const pid = Number(record.pid);
+    if (!Number.isInteger(pid) || pid <= 0) {
+      throw new Error('进程列表包含无效 PID');
+    }
+
+    const processName = normalizeProcessName(record.processName);
+    const displayName = normalizeDisplayName(record.displayName, processName);
+    const windowTitle = typeof record.windowTitle === 'string' ? record.windowTitle : '';
+    const processPath = typeof record.path === 'string' && record.path.trim() ? record.path.trim() : undefined;
+
+    const app = {
+      pid,
+      processName,
+      displayName,
+      windowTitle,
+      ...(processPath ? { path: processPath } : {}),
+    };
+
+    const key = processName.toLowerCase();
+    const existing = appsByProcessName.get(key);
+    if (!existing || (!existing.windowTitle && app.windowTitle)) {
+      appsByProcessName.set(key, app);
+    }
+  }
+
+  const apps = Array.from(appsByProcessName.values());
+
+  return apps.sort((a, b) => {
+    const display = a.displayName.localeCompare(b.displayName, 'zh-Hans-CN');
+    if (display !== 0) {
+      return display;
+    }
+    const processName = a.processName.localeCompare(b.processName, 'en-US');
+    if (processName !== 0) {
+      return processName;
+    }
+    return a.pid - b.pid;
+  });
+}
+
+async function listRunningApplications(): Promise<RunningApplication[]> {
+  if (process.platform !== 'win32') {
+    throw new Error('当前仅支持 Windows 进程列表读取');
+  }
+
+  const script = `
+$ErrorActionPreference = "Stop"
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$apps = Get-Process |
+  Where-Object { $_.MainWindowHandle -ne 0 } |
+  ForEach-Object {
+    $displayName = $null
+    $path = $null
+    try {
+      $path = $_.Path
+      $fileInfo = $_.MainModule.FileVersionInfo
+      if ($fileInfo.FileDescription) {
+        $displayName = $fileInfo.FileDescription
+      } elseif ($fileInfo.ProductName) {
+        $displayName = $fileInfo.ProductName
+      }
+    } catch {
+      throw
+    }
+    if (-not $displayName) {
+      $displayName = $_.ProcessName
+    }
+    [PSCustomObject]@{
+      pid = $_.Id
+      processName = $_.ProcessName
+      displayName = $displayName
+      windowTitle = $_.MainWindowTitle
+      path = $path
+    }
+  }
+@($apps) | ConvertTo-Json -Depth 3
+`;
+
+  const { stdout } = await execFileAsync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    { windowsHide: true, maxBuffer: 1024 * 1024 },
+  );
+
+  const trimmed = stdout.trim();
+  if (!trimmed) {
+    return [];
+  }
+  return parseRunningApplications(trimmed);
 }
 
 export function registerIPCHandlers(
@@ -168,6 +290,14 @@ export function registerIPCHandlers(
       return { success: true, data: config };
     } catch (error) {
       return { success: false, error: String(error) };
+    }
+  });
+
+  ipcMain.handle('collector:listApplications', async () => {
+    try {
+      return { success: true, data: await listRunningApplications() };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
   });
 

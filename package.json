@@ -12,7 +12,7 @@
     "build:web": "npm --prefix apps/web run build",
     "build:desktop": "npm --prefix apps/desktop run build:electron",
     "build:collector": "node scripts/build.mjs --skip-web --skip-desktop",
-    "typecheck": "npm --prefix apps/desktop exec tsc -- --project tsconfig.json && npm --prefix apps/web exec tsc -- --noEmit",
+    "typecheck": "npm --prefix apps/desktop exec tsc -- --project apps/desktop/tsconfig.json && npm --prefix apps/web exec tsc -- --project apps/web/tsconfig.json --noEmit",
     "check": "npm --prefix apps/web run check",
     "check:web": "npm --prefix apps/web run check",
     "doctor": "node scripts/doctor.mjs",

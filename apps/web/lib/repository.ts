@@ -1,13 +1,13 @@
 import type Database from "better-sqlite3";
-import { getRawDb } from "./db";
 import type {
-  TimeRange,
   DataProfile,
-  WindowAggregate,
-  TimelineSegment,
-  Frame,
   Evidence,
+  Frame,
+  TimelineSegment,
+  TimeRange,
+  WindowAggregate,
 } from "@/types/activity";
+import { getRawDb } from "./db";
 
 // 生成本地时间字符串（不带时区后缀），与 activity_collector 存储格式一致
 function toLocalISOString(date: Date): string {
@@ -85,15 +85,15 @@ export class ActivityRepository {
         GROUP BY process_name, window_title
         ORDER BY event_count DESC
         LIMIT ?
-        `
+        `,
       )
       .all(start, end, limit) as Array<{
-        process_name: string;
-        window_title: string;
-        first_seen: string;
-        last_seen: string;
-        event_count: number;
-      }>;
+      process_name: string;
+      window_title: string;
+      first_seen: string;
+      last_seen: string;
+      event_count: number;
+    }>;
 
     return rows.map((row) => ({
       processName: row.process_name,
@@ -101,7 +101,7 @@ export class ActivityRepository {
       firstSeen: new Date(row.first_seen),
       lastSeen: new Date(row.last_seen),
       durationSeconds: Math.round(
-        (new Date(row.last_seen).getTime() - new Date(row.first_seen).getTime()) / 1000
+        (new Date(row.last_seen).getTime() - new Date(row.first_seen).getTime()) / 1000,
       ),
       eventCount: row.event_count,
       keyboardEvents: 0,
@@ -117,7 +117,7 @@ export class ActivityRepository {
       minDurationSeconds?: number;
       topicKeywords?: string[];
       limit?: number;
-    } = {}
+    } = {},
   ): TimelineSegment[] {
     const { minDurationSeconds = 10, topicKeywords = [], limit = 80 } = options;
     const start = toLocalISOString(range.start);
@@ -125,11 +125,10 @@ export class ActivityRepository {
 
     let query = `
       SELECT
+        ts_start,
+        ts_end,
         process_name,
-        window_title,
-        MIN(ts_start) as seg_start,
-        MAX(ts_start) as seg_end,
-        COUNT(*) as event_count
+        window_title
       FROM raw_events
       WHERE ts_start >= ? AND ts_start <= ?
         AND process_name IS NOT NULL
@@ -148,38 +147,68 @@ export class ActivityRepository {
     }
 
     query += `
-      GROUP BY process_name, window_title
-      ORDER BY seg_start
-      LIMIT ?
+      ORDER BY ts_start
+      LIMIT 10000
     `;
-    params.push(limit);
 
     const rows = this.db.prepare(query).all(...params) as Array<{
+      ts_start: string;
+      ts_end: string | null;
       process_name: string;
-      window_title: string;
-      seg_start: string;
-      seg_end: string;
-      event_count: number;
+      window_title: string | null;
     }>;
 
-    return rows
-      .map((row) => {
-        const segStart = new Date(row.seg_start);
-        const segEnd = new Date(row.seg_end);
-        const durationSeconds = Math.round((segEnd.getTime() - segStart.getTime()) / 1000);
+    return this.mergeTimelineRows(rows)
+      .filter((seg) => seg.durationSeconds >= minDurationSeconds)
+      .slice(0, limit);
+  }
 
-        return {
-          start: segStart,
-          end: segEnd,
-          durationSeconds,
-          processName: row.process_name,
-          windowTitle: row.window_title,
-          activityType: this.inferActivityType(row.process_name, row.window_title),
-          topicHints: this.extractTopicHints(row.window_title),
-          eventCount: row.event_count,
-        };
-      })
-      .filter((seg) => seg.durationSeconds >= minDurationSeconds);
+  private mergeTimelineRows(
+    rows: Array<{
+      ts_start: string;
+      ts_end: string | null;
+      process_name: string;
+      window_title: string | null;
+    }>,
+  ): TimelineSegment[] {
+    const segments: TimelineSegment[] = [];
+    const maxGapMs = 5 * 60 * 1000;
+
+    for (const row of rows) {
+      const rowStart = new Date(row.ts_start);
+      const rowEnd = new Date(row.ts_end || row.ts_start);
+      const processName = row.process_name;
+      const windowTitle = row.window_title || "";
+      const previous = segments.at(-1);
+
+      if (
+        previous &&
+        previous.processName === processName &&
+        previous.windowTitle === windowTitle &&
+        rowStart.getTime() - previous.end.getTime() <= maxGapMs
+      ) {
+        previous.end = rowEnd > previous.end ? rowEnd : previous.end;
+        previous.durationSeconds = Math.max(
+          0,
+          Math.round((previous.end.getTime() - previous.start.getTime()) / 1000),
+        );
+        previous.eventCount += 1;
+        continue;
+      }
+
+      segments.push({
+        start: rowStart,
+        end: rowEnd,
+        durationSeconds: Math.max(0, Math.round((rowEnd.getTime() - rowStart.getTime()) / 1000)),
+        processName,
+        windowTitle,
+        activityType: this.inferActivityType(processName, windowTitle),
+        topicHints: this.extractTopicHints(windowTitle),
+        eventCount: 1,
+      });
+    }
+
+    return segments;
   }
 
   // ============ 截图查询 ============
@@ -191,21 +220,24 @@ export class ActivityRepository {
     const rows = this.db
       .prepare(
         `
-        SELECT id, ts, thumb_path, key_path, phash, diff_score
+        SELECT id, ts, thumb_path, key_path, phash, diff_score, merged_count, merged_until, last_diff_score
         FROM frames
         WHERE ts >= ? AND ts <= ?
         ORDER BY ts
         LIMIT ?
-        `
+        `,
       )
       .all(start, end, limit) as Array<{
-        id: number;
-        ts: string;
-        thumb_path: string | null;
-        key_path: string | null;
-        phash: string | null;
-        diff_score: number | null;
-      }>;
+      id: number;
+      ts: string;
+      thumb_path: string | null;
+      key_path: string | null;
+      phash: string | null;
+      diff_score: number | null;
+      merged_count: number | null;
+      merged_until: string | null;
+      last_diff_score: number | null;
+    }>;
 
     return rows.map((row) => ({
       id: row.id,
@@ -216,6 +248,9 @@ export class ActivityRepository {
       keyPath: row.key_path,
       phash: row.phash,
       diffScore: row.diff_score,
+      mergedCount: row.merged_count ?? 1,
+      mergedUntil: row.merged_until ? new Date(row.merged_until) : null,
+      lastDiffScore: row.last_diff_score,
       ocrStatus: null,
       ocrText: null,
     }));
@@ -225,19 +260,24 @@ export class ActivityRepository {
     const row = this.db
       .prepare(
         `
-        SELECT id, ts, thumb_path, key_path, phash, diff_score
+        SELECT id, ts, thumb_path, key_path, phash, diff_score, merged_count, merged_until, last_diff_score
         FROM frames
         WHERE id = ?
-        `
+        `,
       )
-      .get(id) as {
-        id: number;
-        ts: string;
-        thumb_path: string | null;
-        key_path: string | null;
-        phash: string | null;
-        diff_score: number | null;
-      } | undefined;
+      .get(id) as
+      | {
+          id: number;
+          ts: string;
+          thumb_path: string | null;
+          key_path: string | null;
+          phash: string | null;
+          diff_score: number | null;
+          merged_count: number | null;
+          merged_until: string | null;
+          last_diff_score: number | null;
+        }
+      | undefined;
 
     if (!row) return null;
 
@@ -250,8 +290,46 @@ export class ActivityRepository {
       keyPath: row.key_path,
       phash: row.phash,
       diffScore: row.diff_score,
+      mergedCount: row.merged_count ?? 1,
+      mergedUntil: row.merged_until ? new Date(row.merged_until) : null,
+      lastDiffScore: row.last_diff_score,
       ocrStatus: null,
       ocrText: null,
+    };
+  }
+
+  getFrameWindowContext(id: number): {
+    processName: string | null;
+    windowTitle: string | null;
+  } {
+    const frame = this.db.prepare("SELECT ts FROM frames WHERE id = ?").get(id) as
+      | { ts: string }
+      | undefined;
+    if (!frame) {
+      throw new Error(`frame not found: ${id}`);
+    }
+
+    const row = this.db
+      .prepare(
+        `
+        SELECT process_name, window_title
+        FROM raw_events
+        WHERE ts_start <= ?
+          AND (ts_end IS NULL OR ts_end >= ?)
+        ORDER BY ts_start DESC
+        LIMIT 1
+        `,
+      )
+      .get(frame.ts, frame.ts) as
+      | {
+          process_name: string | null;
+          window_title: string | null;
+        }
+      | undefined;
+
+    return {
+      processName: row?.process_name ?? null,
+      windowTitle: row?.window_title ?? null,
     };
   }
 
@@ -260,7 +338,7 @@ export class ActivityRepository {
   sampleEvidenceForSegments(
     segments: TimelineSegment[],
     perSegment = 1,
-    maxItems = 12
+    maxItems = 12,
   ): Evidence[] {
     const evidence: Evidence[] = [];
 
@@ -271,7 +349,7 @@ export class ActivityRepository {
       WHERE ts >= ? AND ts <= ?
       ORDER BY ts
       LIMIT ?
-      `
+      `,
     );
 
     for (const seg of segments) {

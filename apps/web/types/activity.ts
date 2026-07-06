@@ -30,6 +30,9 @@ export interface Frame {
   keyPath: string | null;
   phash: string | null;
   diffScore: number | null;
+  mergedCount: number;
+  mergedUntil: Date | null;
+  lastDiffScore: number | null;
   ocrStatus: string | null;
   ocrText: string | null;
 }

@@ -1,5 +1,6 @@
 import { ActivityRepository } from "@/lib/repository";
 import { formatLocalDateTime, formatLocalRange, LOCAL_TIME_ZONE } from "@/lib/time-format";
+import type { TimelineSegment } from "@/types/activity";
 import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const analyzeFocusTimeSchema: ToolDefinition = {
@@ -34,9 +35,7 @@ export function analyzeFocusTime(
   const repository = new ActivityRepository(context.db);
   const segments = repository.buildTimeline(range, { limit: 5000 });
 
-  const totalActiveMinutes = Math.round(
-    segments.reduce((sum, s) => sum + s.durationSeconds, 0) / 60,
-  );
+  const totalActiveMinutes = Math.round(calculateMergedActiveSeconds(segments) / 60);
 
   let contextSwitchCount = 0;
   for (let i = 1; i < segments.length; i++) {
@@ -93,9 +92,65 @@ export function analyzeFocusTime(
       process_name: s.processName,
       activity_type: s.activityType,
     })),
-    focus_blocks: [],
+    focus_blocks: focusBlocks(segments),
     context_switch_count: contextSwitchCount,
     top_apps: topApps,
     distractions: distractions.slice(0, 5),
   };
+}
+
+export function calculateMergedActiveSeconds(
+  segments: Array<Pick<TimelineSegment, "start" | "end">>,
+) {
+  const intervals = segments
+    .map((segment) => ({
+      start: segment.start.getTime(),
+      end: segment.end.getTime(),
+    }))
+    .filter((interval) => Number.isFinite(interval.start) && interval.end > interval.start)
+    .sort((a, b) => a.start - b.start);
+
+  let totalMs = 0;
+  let currentStart: number | null = null;
+  let currentEnd: number | null = null;
+
+  for (const interval of intervals) {
+    if (currentStart === null || currentEnd === null) {
+      currentStart = interval.start;
+      currentEnd = interval.end;
+      continue;
+    }
+    if (interval.start <= currentEnd) {
+      currentEnd = Math.max(currentEnd, interval.end);
+      continue;
+    }
+    totalMs += currentEnd - currentStart;
+    currentStart = interval.start;
+    currentEnd = interval.end;
+  }
+
+  if (currentStart !== null && currentEnd !== null) {
+    totalMs += currentEnd - currentStart;
+  }
+
+  return Math.round(totalMs / 1000);
+}
+
+function focusBlocks(segments: TimelineSegment[]) {
+  return segments
+    .filter(
+      (segment) =>
+        segment.durationSeconds >= 25 * 60 &&
+        ["coding", "writing", "research"].includes(segment.activityType),
+    )
+    .slice(0, 10)
+    .map((segment) => ({
+      start: formatLocalDateTime(segment.start),
+      end: formatLocalDateTime(segment.end),
+      time: formatLocalRange(segment.start, segment.end),
+      timezone: LOCAL_TIME_ZONE,
+      duration_minutes: Math.round(segment.durationSeconds / 60),
+      process_name: segment.processName,
+      activity_type: segment.activityType,
+    }));
 }

@@ -2,15 +2,24 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import { Menu, Plus, Settings, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { Messages } from "@/components/chat/messages";
 import { SidebarHistory } from "@/components/chat/sidebar-history";
-import { useMemo, useState, useEffect } from "react";
-import { Menu, X, Plus, Settings } from "lucide-react";
 
 interface Message {
   id: string;
   role: "user" | "assistant" | "tool";
-  type: "thinking" | "tool_call" | "tool_result" | "answer";
+  type:
+    | "thinking"
+    | "planning"
+    | "plan"
+    | "plan_step"
+    | "tool_call"
+    | "tool_result"
+    | "synthesis"
+    | "verification"
+    | "answer";
   content: string;
   toolName?: string;
   toolInput?: Record<string, unknown>;
@@ -26,18 +35,18 @@ export default function ChatPage() {
   // 从 URL 获取 token
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
+    const token = params.get("token");
     if (token) {
       setAuthToken(token);
       // 保存到 sessionStorage 以便其他请求使用
-      sessionStorage.setItem('auth_token', token);
+      sessionStorage.setItem("auth_token", token);
     }
   }, []);
 
   const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
-      headers: authToken ? { 'x-auth-token': authToken } : undefined,
+      headers: authToken ? { "x-auth-token": authToken } : undefined,
     }),
   });
 
@@ -120,10 +129,7 @@ export default function ChatPage() {
         <div className="flex flex-col h-full w-64">
           <div className="flex items-center justify-between p-3 border-b">
             <span className="text-sm font-medium">历史记录</span>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="p-1 hover:bg-muted rounded"
-            >
+            <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-muted rounded">
               <X className="size-4" />
             </button>
           </div>

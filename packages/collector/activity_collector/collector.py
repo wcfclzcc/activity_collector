@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -27,7 +27,10 @@ class ActivityCollector:
         self.current_event_id: Optional[int] = None
         self.last_capture_attempt_ts: float = 0.0
         self.last_interaction_flush_ts: float = 0.0
+        self.last_cleanup_attempt_ts: float = 0.0
+        self.last_filter_config_mtime: float | None = self._get_filter_config_mtime()
         self.last_kept_hash: Optional[imagehash.ImageHash] = None
+        self.last_kept_frame_id: Optional[int] = None
         self.interaction_collector = InteractionCollector(
             InteractionCollectorConfig(
                 enabled=bool(settings.interaction_enabled),
@@ -64,6 +67,8 @@ class ActivityCollector:
             while True:
                 loop_ts = time.time()
                 now_dt = datetime.now()
+                self._reload_filter_config_if_changed()
+                self._cleanup_expired_data_if_due(loop_ts, now_dt)
                 info = get_foreground_window_info()
 
                 if info is not None:
@@ -128,6 +133,8 @@ class ActivityCollector:
 
         self.db.close_open_event(self.current_event_id, ts)
         self.current_event_id = None
+        self.last_kept_hash = None
+        self.last_kept_frame_id = None
         self.interaction_collector.set_context(None, None)
 
     def _flush_interactions(self, force: bool = False) -> None:
@@ -141,8 +148,48 @@ class ActivityCollector:
         events = self.interaction_collector.drain(self.settings.interaction_max_batch_size)
         if not events:
             return
-        inserted = self.db.insert_interaction_events(events)
-        self.logger.info("persisted interaction events count=%s", inserted)
+        self.db.insert_interaction_events(events)
+
+    def _cleanup_expired_data_if_due(self, loop_ts: float, now_dt: datetime) -> None:
+        if self.settings.data_retention_days <= 0:
+            return
+        if (
+            self.last_cleanup_attempt_ts > 0
+            and loop_ts - self.last_cleanup_attempt_ts < self.settings.cleanup_interval_sec
+        ):
+            return
+
+        self.last_cleanup_attempt_ts = loop_ts
+        cutoff = now_dt - timedelta(days=self.settings.data_retention_days)
+        result = self.db.cleanup_before(cutoff, self.settings.capture_root)
+        if any(result.values()):
+            self.logger.info(
+                "expired data cleaned cutoff=%s raw_events=%s frames=%s interaction_events=%s files=%s",
+                cutoff.isoformat(timespec="seconds"),
+                result["raw_events"],
+                result["frames"],
+                result["interaction_events"],
+                result["files"],
+            )
+
+    def _get_filter_config_mtime(self) -> float | None:
+        if self.settings.config_path is None or not self.settings.config_path.exists():
+            return None
+        return self.settings.config_path.stat().st_mtime
+
+    def _reload_filter_config_if_changed(self) -> None:
+        mtime = self._get_filter_config_mtime()
+        if mtime is None and self.last_filter_config_mtime is not None:
+            raise FileNotFoundError(f"collector config file was removed: {self.settings.config_path}")
+        if mtime == self.last_filter_config_mtime:
+            return
+        self.settings = self.settings.reload_filter_config()
+        self.last_filter_config_mtime = mtime
+        self.logger.info(
+            "filter config reloaded: ignore_pids=%s ignore_process_names=%s",
+            len(self.settings.ignore_pids),
+            len(self.settings.ignore_process_names),
+        )
 
     def _capture_and_store(self, info: WindowInfo, ts: datetime, is_keyframe: bool) -> None:
         try:
@@ -157,11 +204,14 @@ class ActivityCollector:
         phash = compute_phash(img, self.settings.thumb_size)
         diff_score = int(phash - self.last_kept_hash) if self.last_kept_hash is not None else None
 
-        keep = is_keyframe
+        keep = is_keyframe or self.last_kept_hash is None
         if not keep and diff_score is not None and diff_score >= self.settings.hash_threshold:
             keep = True
 
         if not keep:
+            if self.last_kept_frame_id is None or diff_score is None:
+                raise RuntimeError("similar frame merge target is missing")
+            self.db.merge_similar_frame(self.last_kept_frame_id, ts, diff_score)
             return
 
         out_path = self._build_capture_path(ts, info.pid)
@@ -191,6 +241,7 @@ class ActivityCollector:
         self._analyze_and_persist_uia(frame_id=frame_id, info=info, ts=ts)
 
         self.last_kept_hash = phash
+        self.last_kept_frame_id = frame_id
 
     def _build_capture_path(self, ts: datetime, pid: int) -> Path:
         date_dir = ts.strftime("%Y-%m-%d")
@@ -214,14 +265,6 @@ class ActivityCollector:
                 window_rect=info.rect,
             )
             self.db.persist_uia_analysis(output.run, output.nodes, output.regions)
-            self.logger.info(
-                "uia analyzed frame_id=%s status=%s node_count=%s elapsed_ms=%s source=%s",
-                frame_id,
-                output.run.status,
-                output.run.node_count,
-                output.elapsed_ms,
-                output.run.source,
-            )
         except Exception as exc:  # pragma: no cover - defensive runtime path
             self.logger.exception("uia persist failed frame_id=%s err=%s", frame_id, exc)
 
@@ -235,4 +278,3 @@ class ActivityCollector:
         marker = ("__filtered__", info.pid, info.process_name.lower(), info.hwnd)
         if self.last_context_key != marker:
             self.last_context_key = marker
-            self.logger.info("skip filtered process pid=%s name=%s", info.pid, info.process_name)

@@ -67,12 +67,22 @@ interface CollectorConfig {
     flush_interval_sec: number;
     max_batch_size: number;
   };
+  data_retention_days: number;
+  cleanup_interval_sec: number;
   ignore_pids: number[];
   ignore_process_names: string[];
   storage_root: string;
   db_path: string;
   capture_root: string;
   log_path: string;
+}
+
+interface RunningApplication {
+  pid: number;
+  processName: string;
+  displayName: string;
+  windowTitle: string;
+  path?: string;
 }
 
 interface UpdateInfo {
@@ -95,6 +105,7 @@ interface ElectronAPI {
     restart: () => Promise<ProcessState>;
     status: () => Promise<ProcessState>;
     getConfig: () => Promise<{ success: boolean; data?: CollectorConfig; error?: string }>;
+    listApplications: () => Promise<{ success: boolean; data?: RunningApplication[]; error?: string }>;
     updateConfig: (section: string, config: Record<string, any>) => Promise<{ success: boolean; requiresRestart?: boolean; error?: string }>;
     resetConfig: (section?: string) => Promise<{ success: boolean; error?: string }>;
     selectStorageRoot: (defaultPath?: string) => Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }>;

@@ -1,6 +1,7 @@
 import { ActivityRepository } from "@/lib/repository";
 import { formatLocalDateTime } from "@/lib/time-format";
 import type { ToolContext, ToolDefinition } from "@/types/tools";
+import { assertToolPermission } from "./permissions";
 
 export const getDevContextSchema: ToolDefinition = {
   name: "getDevContext",
@@ -21,6 +22,7 @@ export function getDevContext(
   context: ToolContext,
   args: Record<string, unknown>,
 ): Record<string, unknown> {
+  assertToolPermission(context, "devContext", "getDevContext");
   const rangeId = String(args.range_id || "");
   const query = String(args.query || "").toLowerCase();
   const apps = Array.isArray(args.apps) ? args.apps.map(String) : [];

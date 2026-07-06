@@ -102,6 +102,10 @@ apps/web/
 - `generateBlogDraft` - 技术博客草稿
 - `generateTaskReview` - 待办回顾
 
+## Planner-first 验证
+
+Planner-first 架构要求所有活动数据分析请求先进入统一 Planner，再按 `quick`、`recipe` 或 `custom` 路线执行。建议验证场景见 [../../specs/006-planner-first-agent/quickstart.md](../../specs/006-planner-first-agent/quickstart.md)。
+
 ## 常用命令
 
 ```bash

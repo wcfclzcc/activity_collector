@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { MessageSquare, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { authFetch } from "@/lib/auth";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { authFetch, parseJsonResponse } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 interface ConversationPreview {
   id: string;
@@ -25,24 +25,35 @@ export function SidebarHistory({ className }: SidebarHistoryProps) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    fetchHistory();
-  }, []);
+    let canceled = false;
 
-  const fetchHistory = async () => {
-    try {
-      const response = await authFetch("/api/history?limit=50");
-      const data = await response.json();
-      setConversations(data.conversations || []);
-    } catch (error) {
-      console.error("Failed to fetch history:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const fetchHistory = async () => {
+      try {
+        const response = await authFetch("/api/history?limit=50");
+        const data = await parseJsonResponse<{ conversations: ConversationPreview[] }>(response);
+        if (!canceled) {
+          setConversations(data.conversations);
+        }
+      } catch (error) {
+        console.error("Failed to fetch history:", error);
+      } finally {
+        if (!canceled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchHistory();
+
+    return () => {
+      canceled = true;
+    };
+  }, []);
 
   const handleDelete = async (id: string) => {
     try {
-      await authFetch(`/api/history/${id}`, { method: "DELETE" });
+      const response = await authFetch(`/api/history/${id}`, { method: "DELETE" });
+      await parseJsonResponse<{ success: boolean }>(response);
       setConversations((prev) => prev.filter((c) => c.id !== id));
     } catch (error) {
       console.error("Failed to delete conversation:", error);
@@ -50,18 +61,12 @@ export function SidebarHistory({ className }: SidebarHistoryProps) {
   };
 
   if (isLoading) {
-    return (
-      <div className={cn("p-4 text-sm text-muted-foreground", className)}>
-        加载中...
-      </div>
-    );
+    return <div className={cn("p-4 text-sm text-muted-foreground", className)}>åŠ è½½ä¸­...</div>;
   }
 
   if (conversations.length === 0) {
     return (
-      <div className={cn("p-4 text-sm text-muted-foreground", className)}>
-        暂无历史记录
-      </div>
+      <div className={cn("p-4 text-sm text-muted-foreground", className)}>æš‚æ— åŽ†å²è®°å½•</div>
     );
   }
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ArrowLeft, MessageSquare } from "lucide-react";
 import Link from "next/link";
-import { MessageSquare, ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { authFetch } from "@/lib/auth";
+import { authFetch, parseJsonResponse } from "@/lib/auth";
 
 interface ConversationPreview {
   id: string;
@@ -20,20 +20,30 @@ export default function HistoryPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    fetchHistory();
-  }, []);
+    let canceled = false;
 
-  const fetchHistory = async () => {
-    try {
-      const response = await authFetch("/api/history?limit=100");
-      const data = await response.json();
-      setConversations(data.conversations || []);
-    } catch (error) {
-      console.error("Failed to fetch history:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const fetchHistory = async () => {
+      try {
+        const response = await authFetch("/api/history?limit=100");
+        const data = await parseJsonResponse<{ conversations: ConversationPreview[] }>(response);
+        if (!canceled) {
+          setConversations(data.conversations);
+        }
+      } catch (error) {
+        console.error("Failed to fetch history:", error);
+      } finally {
+        if (!canceled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchHistory();
+
+    return () => {
+      canceled = true;
+    };
+  }, []);
 
   return (
     <div className="container max-w-4xl py-8">

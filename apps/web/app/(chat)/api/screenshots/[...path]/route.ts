@@ -1,15 +1,12 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
 import { NextResponse } from "next/server";
-import { readFile } from "fs/promises";
-import { join, resolve, normalize } from "path";
-import { existsSync } from "fs";
+import { requireExistingDirectoryEnv } from "@/lib/runtime-config";
 
-const CAPTURE_ROOT = resolve(process.env.CAPTURE_ROOT || "../captures");
-
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ path: string[] }> }
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   try {
+    const captureRoot = requireExistingDirectoryEnv("CAPTURE_ROOT");
     const { path } = await params;
     // 将路径段连接起来，处理正斜杠和反斜杠
     let relativePath = path.join("/");
@@ -19,10 +16,11 @@ export async function GET(
       relativePath = relativePath.slice(9);
     }
 
-    const filePath = resolve(join(CAPTURE_ROOT, relativePath));
+    const filePath = resolve(join(captureRoot, relativePath));
 
     // 安全检查：确保路径在 CAPTURE_ROOT 内
-    if (!filePath.startsWith(CAPTURE_ROOT)) {
+    const relativeToRoot = relative(captureRoot, filePath);
+    if (relativeToRoot.startsWith("..") || resolve(relativeToRoot) === relativeToRoot) {
       return NextResponse.json({ error: "Invalid path" }, { status: 400 });
     }
 
@@ -50,9 +48,6 @@ export async function GET(
     });
   } catch (error) {
     console.error("Screenshot API error:", error);
-    return NextResponse.json(
-      { error: "Failed to serve screenshot" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to serve screenshot" }, { status: 500 });
   }
 }

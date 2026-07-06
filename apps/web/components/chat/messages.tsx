@@ -1,18 +1,27 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
+import rehypeRaw from "rehype-raw";
+import remarkGfm from "remark-gfm";
 import { Reasoning } from "@/components/ai-elements/reasoning";
 import { ToolCall } from "@/components/ai-elements/tool";
 import { ScreenshotPreview } from "@/components/chat/screenshot-preview";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeRaw from "rehype-raw";
+import { cn } from "@/lib/utils";
 
 interface Message {
   id: string;
   role: "user" | "assistant" | "tool";
-  type: "thinking" | "tool_call" | "tool_result" | "answer";
+  type:
+    | "thinking"
+    | "planning"
+    | "plan"
+    | "plan_step"
+    | "tool_call"
+    | "tool_result"
+    | "synthesis"
+    | "verification"
+    | "answer";
   content: string;
   toolName?: string;
   toolInput?: Record<string, unknown>;
@@ -54,6 +63,10 @@ export function Messages({ messages, className }: MessagesProps) {
   );
 }
 
+export function isReasoningMessageType(type: Message["type"]) {
+  return ["thinking", "planning", "plan", "plan_step", "synthesis", "verification"].includes(type);
+}
+
 const MessageItem = React.memo(function MessageItem({ message }: { message: Message }) {
   const [previewSrc, setPreviewSrc] = useState<string | null>(null);
 
@@ -67,7 +80,7 @@ const MessageItem = React.memo(function MessageItem({ message }: { message: Mess
     );
   }
 
-  if (message.type === "thinking") {
+  if (isReasoningMessageType(message.type)) {
     return <Reasoning content={message.content} isStreaming={message.isStreaming} />;
   }
 
@@ -114,11 +127,7 @@ const MessageItem = React.memo(function MessageItem({ message }: { message: Mess
         </ReactMarkdown>
       </div>
       {previewSrc && (
-        <ScreenshotPreview
-          src={previewSrc}
-          isOpen={true}
-          onClose={() => setPreviewSrc(null)}
-        />
+        <ScreenshotPreview src={previewSrc} isOpen={true} onClose={() => setPreviewSrc(null)} />
       )}
     </>
   );

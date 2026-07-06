@@ -1,8 +1,10 @@
 import Database from "better-sqlite3";
-import { resolve } from "path";
+import { loadProjectEnvConfig, requireExistingFileEnv } from "../runtime-config";
 import { runWebMigrations } from "./migrations";
 
-const dbPath = process.env.DATABASE_PATH || resolve(process.cwd(), "../data/activity.sqlite");
+loadProjectEnvConfig();
+
+const dbPath = requireExistingFileEnv("DATABASE_PATH");
 
 function main() {
   console.log(`Running migrations on ${dbPath}...`);

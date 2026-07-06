@@ -85,6 +85,14 @@ export interface UpdateInfo {
   downloadUrl: string;
 }
 
+export interface RunningApplication {
+  pid: number;
+  processName: string;
+  displayName: string;
+  windowTitle: string;
+  path?: string;
+}
+
 // Collector Configuration Types
 
 export interface CaptureConfig {
@@ -144,6 +152,8 @@ export interface CollectorConfig {
   capture: CaptureConfig;
   uia: UiaConfig;
   interaction: InteractionConfig;
+  data_retention_days: number;
+  cleanup_interval_sec: number;
   ignore_pids: number[];
   ignore_process_names: string[];
   storage_root: string;
@@ -181,6 +191,8 @@ export const DEFAULT_COLLECTOR_CONFIG: CollectorConfig = {
     flush_interval_sec: 1.0,
     max_batch_size: 200,
   },
+  data_retention_days: 30,
+  cleanup_interval_sec: 86400,
   ignore_pids: [],
   ignore_process_names: [],
   storage_root: '',

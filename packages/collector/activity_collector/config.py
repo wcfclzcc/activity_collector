@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,7 @@ def _parse_int_set(raw: str) -> frozenset[int]:
         try:
             values.add(int(text))
         except ValueError:
-            continue
+            raise ValueError(f"invalid PID in ignore_pids: {text}") from None
     return frozenset(values)
 
 
@@ -35,9 +35,9 @@ def _to_int_set(value: object) -> frozenset[int]:
             try:
                 parsed.add(int(item))
             except (TypeError, ValueError):
-                continue
+                raise ValueError(f"invalid PID in ignore_pids: {item!r}") from None
         return frozenset(parsed)
-    return frozenset()
+    raise TypeError("ignore_pids must be a list, string, or null")
 
 
 def _to_name_set(value: object) -> frozenset[str]:
@@ -46,18 +46,24 @@ def _to_name_set(value: object) -> frozenset[str]:
     if isinstance(value, str):
         return _parse_name_set(value)
     if isinstance(value, list):
-        return frozenset(str(item).strip().lower() for item in value if str(item).strip())
-    return frozenset()
+        names: set[str] = set()
+        for item in value:
+            if not isinstance(item, str):
+                raise TypeError(f"invalid process name in ignore_process_names: {item!r}")
+            text = item.strip().lower()
+            if text:
+                names.add(text)
+        return frozenset(names)
+    raise TypeError("ignore_process_names must be a list, string, or null")
 
 
 def _load_file_config(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
-    try:
-        parsed = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
+    parsed = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        raise TypeError(f"collector config must be a JSON object: {path}")
+    return parsed
 
 
 def _default_config_path() -> Path:
@@ -122,6 +128,14 @@ def _to_positive_int(value: object, *, default: int) -> int:
     return parsed if parsed > 0 else default
 
 
+def _to_non_negative_int(value: object, *, default: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed >= 0 else default
+
+
 def _to_bounded_int(value: object, *, default: int, minimum: int, maximum: int) -> int:
     try:
         parsed = int(value)
@@ -162,8 +176,11 @@ class Settings:
     interaction_keyboard_capture_text: int = 1
     interaction_flush_interval_sec: float = 1.0
     interaction_max_batch_size: int = 200
+    data_retention_days: int = 30
+    cleanup_interval_sec: int = 86400
     ignore_pids: frozenset[int] = frozenset()
     ignore_process_names: frozenset[str] = frozenset()
+    config_path: Path | None = None
     db_path: Path = Path("data/activity.sqlite")
     capture_root: Path = Path("captures")
     log_path: Path = Path("logs/collector.log")
@@ -280,9 +297,30 @@ class Settings:
                 ),
                 default=200,
             ),
+            data_retention_days=_to_non_negative_int(
+                os.getenv("ACTIVITY_DATA_RETENTION_DAYS", file_cfg.get("data_retention_days", 30)),
+                default=30,
+            ),
+            cleanup_interval_sec=_to_positive_int(
+                os.getenv("ACTIVITY_CLEANUP_INTERVAL_SEC", file_cfg.get("cleanup_interval_sec", 86400)),
+                default=86400,
+            ),
             ignore_pids=_to_int_set(file_cfg.get("ignore_pids")),
             ignore_process_names=_to_name_set(file_cfg.get("ignore_process_names")),
+            config_path=config_path,
             db_path=Path(os.getenv("ACTIVITY_DB_PATH", file_cfg.get("db_path", default_db_path))),
             capture_root=Path(os.getenv("ACTIVITY_CAPTURE_ROOT", file_cfg.get("capture_root", default_capture_root))),
             log_path=Path(os.getenv("ACTIVITY_LOG_PATH", file_cfg.get("log_path", default_log_path))),
+        )
+
+    def reload_filter_config(self) -> "Settings":
+        if self.config_path is None:
+            raise RuntimeError("collector config path is not set")
+        file_cfg = _load_file_config(self.config_path)
+        return replace(
+            self,
+            data_retention_days=_to_non_negative_int(file_cfg.get("data_retention_days"), default=self.data_retention_days),
+            cleanup_interval_sec=_to_positive_int(file_cfg.get("cleanup_interval_sec"), default=self.cleanup_interval_sec),
+            ignore_pids=_to_int_set(file_cfg.get("ignore_pids")),
+            ignore_process_names=_to_name_set(file_cfg.get("ignore_process_names")),
         )

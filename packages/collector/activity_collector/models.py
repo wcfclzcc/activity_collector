@@ -38,6 +38,9 @@ class FrameInput:
     phash: str
     diff_score: Optional[int]
     is_keyframe: int
+    merged_count: int = 1
+    merged_until: Optional[datetime] = None
+    last_diff_score: Optional[int] = None
     note: Optional[str] = None
 
 

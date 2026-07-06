@@ -2,6 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import type { AnalysisPermissions } from "@/types/tools";
+
 export interface LlmConfig {
   api_key: string;
   model: string;
@@ -10,16 +12,32 @@ export interface LlmConfig {
   timeout_sec: number;
   temperature: number;
   max_tool_rounds: number;
+  permissions: AnalysisPermissions;
 }
+
+export const DEFAULT_ANALYSIS_PERMISSIONS: AnalysisPermissions = {
+  ocr: {
+    enabled: true,
+    allowSensitiveApps: true,
+    deniedAppPatterns: [],
+  },
+  tools: {
+    screenshotEvidence: true,
+    browserContext: true,
+    devContext: true,
+    interactionText: true,
+  },
+};
 
 export const DEFAULT_LLM_CONFIG: LlmConfig = {
   api_key: "",
   model: "gpt-5.5",
   base_url: "https://socheap.ai/v1",
   provider: "openai_compatible",
-  timeout_sec: 60,
+  timeout_sec: 180,
   temperature: 0.2,
   max_tool_rounds: 30,
+  permissions: DEFAULT_ANALYSIS_PERMISSIONS,
 };
 
 function appDataRoot() {
@@ -61,6 +79,52 @@ export function normalizeLlmConfig(input: Partial<LlmConfig>): LlmConfig {
       1,
       100,
     ),
+    permissions: normalizePermissions(merged.permissions),
+  };
+}
+
+function normalizePermissions(input: unknown): AnalysisPermissions {
+  const record = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const ocr =
+    record.ocr && typeof record.ocr === "object" ? (record.ocr as Record<string, unknown>) : {};
+  const tools =
+    record.tools && typeof record.tools === "object"
+      ? (record.tools as Record<string, unknown>)
+      : {};
+
+  return {
+    ocr: {
+      enabled:
+        typeof ocr.enabled === "boolean" ? ocr.enabled : DEFAULT_LLM_CONFIG.permissions.ocr.enabled,
+      allowSensitiveApps:
+        typeof ocr.allowSensitiveApps === "boolean"
+          ? ocr.allowSensitiveApps
+          : DEFAULT_LLM_CONFIG.permissions.ocr.allowSensitiveApps,
+      deniedAppPatterns: Array.isArray(ocr.deniedAppPatterns)
+        ? ocr.deniedAppPatterns
+            .map(String)
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : DEFAULT_LLM_CONFIG.permissions.ocr.deniedAppPatterns,
+    },
+    tools: {
+      screenshotEvidence:
+        typeof tools.screenshotEvidence === "boolean"
+          ? tools.screenshotEvidence
+          : DEFAULT_LLM_CONFIG.permissions.tools.screenshotEvidence,
+      browserContext:
+        typeof tools.browserContext === "boolean"
+          ? tools.browserContext
+          : DEFAULT_LLM_CONFIG.permissions.tools.browserContext,
+      devContext:
+        typeof tools.devContext === "boolean"
+          ? tools.devContext
+          : DEFAULT_LLM_CONFIG.permissions.tools.devContext,
+      interactionText:
+        typeof tools.interactionText === "boolean"
+          ? tools.interactionText
+          : DEFAULT_LLM_CONFIG.permissions.tools.interactionText,
+    },
   };
 }
 
@@ -77,11 +141,14 @@ export function loadLlmConfig(): LlmConfig {
     if (parsed && typeof parsed === "object") {
       return normalizeLlmConfig(parsed as Partial<LlmConfig>);
     }
+    throw new Error(`LLM config file must contain an object: ${configPath}`);
   } catch (error) {
-    console.error("[LLM Config] Failed to load config:", error);
+    throw new Error(
+      `Failed to load LLM config from ${configPath}: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
   }
-
-  return normalizeLlmConfig({});
 }
 
 export function saveLlmConfig(input: Partial<LlmConfig>): LlmConfig {

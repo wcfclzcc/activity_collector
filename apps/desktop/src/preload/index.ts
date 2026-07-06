@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { AppConfig, CollectorConfig, LogEntry, ProcessState, UpdateInfo } from '../shared/types';
+import { AppConfig, CollectorConfig, LogEntry, ProcessState, RunningApplication, UpdateInfo } from '../shared/types';
 
 const electronAPI = {
   collector: {
@@ -9,6 +9,8 @@ const electronAPI = {
     status: (): Promise<ProcessState> => ipcRenderer.invoke('collector:status'),
     getConfig: (): Promise<{ success: boolean; data?: CollectorConfig; error?: string }> =>
       ipcRenderer.invoke('collector:getConfig'),
+    listApplications: (): Promise<{ success: boolean; data?: RunningApplication[]; error?: string }> =>
+      ipcRenderer.invoke('collector:listApplications'),
     updateConfig: (section: string, config: Partial<CollectorConfig>): Promise<{ success: boolean; requiresRestart?: boolean; error?: string }> =>
       ipcRenderer.invoke('collector:updateConfig', { section, config }),
     resetConfig: (section?: string): Promise<{ success: boolean; error?: string }> =>

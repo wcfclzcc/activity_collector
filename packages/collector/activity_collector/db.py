@@ -64,6 +64,9 @@ class Database:
                     phash TEXT NOT NULL,
                     diff_score INTEGER,
                     is_keyframe INTEGER NOT NULL DEFAULT 0,
+                    merged_count INTEGER NOT NULL DEFAULT 1,
+                    merged_until TEXT,
+                    last_diff_score INTEGER,
                     note TEXT,
                     FOREIGN KEY (event_id) REFERENCES raw_events(id) ON DELETE CASCADE
                 );
@@ -153,6 +156,19 @@ class Database:
                 );
                 """
             )
+            self._migrate_frames_schema()
+
+    def _migrate_frames_schema(self) -> None:
+        existing_columns = {
+            row["name"]
+            for row in self.conn.execute("PRAGMA table_info(frames)").fetchall()
+        }
+        if "merged_count" not in existing_columns:
+            self.conn.execute("ALTER TABLE frames ADD COLUMN merged_count INTEGER NOT NULL DEFAULT 1")
+        if "merged_until" not in existing_columns:
+            self.conn.execute("ALTER TABLE frames ADD COLUMN merged_until TEXT")
+        if "last_diff_score" not in existing_columns:
+            self.conn.execute("ALTER TABLE frames ADD COLUMN last_diff_score INTEGER")
 
     def insert_raw_event(self, event: RawEventInput) -> int:
         cur = self.conn.execute(
@@ -189,8 +205,9 @@ class Database:
         cur = self.conn.execute(
             """
             INSERT INTO frames (
-                ts, event_id, thumb_path, key_path, phash, diff_score, is_keyframe, note
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ts, event_id, thumb_path, key_path, phash, diff_score, is_keyframe,
+                merged_count, merged_until, last_diff_score, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 to_iso(frame.ts),
@@ -200,11 +217,88 @@ class Database:
                 frame.phash,
                 frame.diff_score,
                 frame.is_keyframe,
+                frame.merged_count,
+                to_iso(frame.merged_until) if frame.merged_until else None,
+                frame.last_diff_score,
                 frame.note,
             ),
         )
         self.conn.commit()
         return int(cur.lastrowid)
+
+    def merge_similar_frame(self, frame_id: int, ts: datetime, diff_score: int) -> None:
+        self.conn.execute(
+            """
+            UPDATE frames
+            SET
+                merged_count = merged_count + 1,
+                merged_until = ?,
+                last_diff_score = ?
+            WHERE id = ?
+            """,
+            (to_iso(ts), diff_score, frame_id),
+        )
+        self.conn.commit()
+
+    def cleanup_before(self, cutoff: datetime, capture_root: Path) -> dict[str, int]:
+        cutoff_iso = to_iso(cutoff)
+        frame_rows = self.conn.execute(
+            """
+            SELECT id, thumb_path, key_path
+            FROM frames
+            WHERE ts < ?
+            """,
+            (cutoff_iso,),
+        ).fetchall()
+
+        deleted_files = 0
+        for row in frame_rows:
+            for raw_path in (row["thumb_path"], row["key_path"]):
+                if raw_path:
+                    deleted_files += self._delete_capture_file(Path(raw_path), capture_root)
+
+        with self.transaction():
+            frame_result = self.conn.execute("DELETE FROM frames WHERE ts < ?", (cutoff_iso,))
+            interaction_result = self.conn.execute(
+                """
+                DELETE FROM interaction_events
+                WHERE ts < ?
+                   OR event_id IN (SELECT id FROM raw_events WHERE ts_start < ?)
+                """,
+                (cutoff_iso, cutoff_iso),
+            )
+            raw_event_result = self.conn.execute("DELETE FROM raw_events WHERE ts_start < ?", (cutoff_iso,))
+
+        return {
+            "frames": frame_result.rowcount if frame_result.rowcount != -1 else 0,
+            "raw_events": raw_event_result.rowcount if raw_event_result.rowcount != -1 else 0,
+            "interaction_events": interaction_result.rowcount if interaction_result.rowcount != -1 else 0,
+            "files": deleted_files,
+        }
+
+    def _delete_capture_file(self, path: Path, capture_root: Path) -> int:
+        capture_root_resolved = capture_root.resolve()
+        candidate_paths = [path] if path.is_absolute() else [Path.cwd() / path, capture_root.parent / path]
+        resolved_path: Path | None = None
+        for candidate in candidate_paths:
+            candidate_resolved = candidate.resolve()
+            try:
+                candidate_resolved.relative_to(capture_root_resolved)
+            except ValueError:
+                continue
+            resolved_path = candidate_resolved
+            break
+
+        if resolved_path is None:
+            checked = ", ".join(str(candidate.resolve()) for candidate in candidate_paths)
+            raise ValueError(f"refusing to delete capture outside capture_root: {checked}")
+
+        if not resolved_path.exists():
+            return 0
+        if not resolved_path.is_file():
+            raise ValueError(f"capture path is not a file: {resolved_path}")
+        resolved_path.unlink()
+        return 1
 
     def insert_interaction_events(self, events: list[InteractionEventInput]) -> int:
         if not events:

@@ -31,6 +31,8 @@
     FileWrite $0 '  "capture": { "interval_sec": 60, "jpeg_quality": 75, "scale_ratio": 1.0 },$\r$\n'
     FileWrite $0 '  "uia": { "enabled": true, "timeout_ms": 350, "max_nodes": 800, "min_content_area_ratio": 0.25, "detector_version": "uia_v1" },$\r$\n'
     FileWrite $0 '  "interaction": { "enabled": true, "mouse_move_enabled": true, "mouse_click_enabled": true, "mouse_scroll_enabled": true, "keyboard_enabled": true, "focus_enabled": true, "mouse_move_min_interval_ms": 250, "keyboard_capture_text": true, "flush_interval_sec": 1.0, "max_batch_size": 200 },$\r$\n'
+    FileWrite $0 '  "data_retention_days": 30,$\r$\n'
+    FileWrite $0 '  "cleanup_interval_sec": 86400,$\r$\n'
     FileWrite $0 '  "ignore_pids": [],$\r$\n'
     FileWrite $0 '  "ignore_process_names": []$\r$\n'
     FileWrite $0 '}$\r$\n'

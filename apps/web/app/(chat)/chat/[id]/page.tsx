@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
+import { Menu, Plus, Settings, X } from "lucide-react";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { Messages } from "@/components/chat/messages";
 import { SidebarHistory } from "@/components/chat/sidebar-history";
-import { Menu, X, Plus, Settings } from "lucide-react";
+import { authFetch, parseJsonResponse } from "@/lib/auth";
 
 interface Message {
   id: string;
@@ -19,63 +20,88 @@ interface Message {
   isStreaming?: boolean;
 }
 
+interface HistoryResponse {
+  messages?: Array<{
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    createdAt: string;
+  }>;
+}
+
+type ChatMessagePart = {
+  type: string;
+  text?: string;
+  state?: string;
+  output?: Record<string, unknown>;
+  input?: Record<string, unknown>;
+  toolCallId?: string;
+};
+
 export default function ChatDetailPage() {
   const params = useParams();
   const conversationId = params.id as string;
 
   const [input, setInput] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [initialMessages, setInitialMessages] = useState<any[]>([]);
+  const [initialMessages, setInitialMessages] = useState<UIMessage[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [authToken, setAuthToken] = useState<string | null>(null);
 
   // 从 URL 或 sessionStorage 获取 token
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token') || sessionStorage.getItem('auth_token');
+    const token = params.get("token") || sessionStorage.getItem("auth_token");
     if (token) {
       setAuthToken(token);
-      sessionStorage.setItem('auth_token', token);
+      sessionStorage.setItem("auth_token", token);
     }
   }, []);
 
   // 加载历史消息
   useEffect(() => {
+    let canceled = false;
+
+    const fetchHistory = async () => {
+      try {
+        const response = await authFetch(`/api/history/${conversationId}`);
+        const data = await parseJsonResponse<HistoryResponse>(response);
+
+        if (canceled) return;
+
+        if (data.messages?.length) {
+          const formatted = data.messages.map((m) => ({
+            id: m.id,
+            role: m.role,
+            parts: [{ type: "text" as const, text: m.content }],
+          }));
+          setInitialMessages(formatted);
+        }
+      } catch (error) {
+        console.error("Failed to fetch history:", error);
+      } finally {
+        if (!canceled) {
+          setIsLoadingHistory(false);
+        }
+      }
+    };
+
     fetchHistory();
+
+    return () => {
+      canceled = true;
+    };
   }, [conversationId]);
-
-  const fetchHistory = async () => {
-    try {
-      const headers: Record<string, string> = {};
-      if (authToken) {
-        headers['x-auth-token'] = authToken;
-      }
-      const response = await fetch(`/api/history/${conversationId}`, { headers });
-      const data = await response.json();
-
-      if (data.messages?.length) {
-        // 转换为 useChat 的 UIMessage 格式
-        const formatted = data.messages.map((m: any) => ({
-          id: m.id,
-          role: m.role as "user" | "assistant",
-          content: m.content,
-          parts: [{ type: "text" as const, text: m.content }],
-          createdAt: new Date(m.createdAt),
-        }));
-        setInitialMessages(formatted);
-      }
-    } catch (error) {
-      console.error("Failed to fetch history:", error);
-    } finally {
-      setIsLoadingHistory(false);
-    }
-  };
 
   // 使用 useChat 继续对话
   const { messages, sendMessage, setMessages, status, error } = useChat({
+    id: conversationId,
     transport: new DefaultChatTransport({
       api: "/api/chat",
-      headers: authToken ? { 'x-auth-token': authToken } : undefined,
+      headers: authToken ? { "x-auth-token": authToken } : undefined,
+      prepareSendMessagesRequest({ messages, id }) {
+        return { body: { id, existingConversation: true, message: messages[messages.length - 1] } };
+      },
     }),
     messages: initialMessages,
   });
@@ -93,19 +119,19 @@ export default function ChatDetailPage() {
 
     for (const m of messages) {
       if (m.role === "user") {
-        const textParts = m.parts?.filter((p: any) => p.type === "text") || [];
+        const textParts = m.parts?.filter((p) => p.type === "text") || [];
         result.push({
           id: m.id,
           role: "user",
           type: "thinking",
-          content: textParts.map((p: any) => p.text).join(""),
+          content: textParts.map((p) => p.text).join(""),
         });
       } else if (m.role === "assistant") {
         const parts = m.parts || [];
 
         for (const part of parts) {
-          const partType = (part as any).type;
-          const partAny = part as any;
+          const partAny = part as ChatMessagePart;
+          const partType = partAny.type;
 
           if (partType === "step-start") continue;
 
@@ -175,6 +201,7 @@ export default function ChatDetailPage() {
           <div className="flex items-center justify-between p-3 border-b">
             <span className="text-sm font-medium">历史记录</span>
             <button
+              type="button"
               onClick={() => setSidebarOpen(false)}
               className="p-1 hover:bg-muted rounded"
             >
@@ -200,6 +227,7 @@ export default function ChatDetailPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="border-b px-4 py-2.5 flex items-center gap-3 bg-background">
           <button
+            type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-1.5 hover:bg-muted rounded-md"
           >
@@ -209,6 +237,7 @@ export default function ChatDetailPage() {
             <h1 className="text-base font-semibold truncate">Activity Intelligence</h1>
           </div>
           <button
+            type="button"
             onClick={handleNewChat}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
           >

@@ -11,7 +11,9 @@
     "db:migrate": "tsx lib/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "db:push": "drizzle-kit push",
-    "test": "vitest"
+    "test": "vitest",
+    "eval:agent": "tsx scripts/evaluate-agent.ts",
+    "llm:check": "tsx scripts/check-llm.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.67",

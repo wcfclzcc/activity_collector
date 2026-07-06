@@ -78,6 +78,20 @@ function getStandalonePath(): string {
   return path.join(__dirname, '../../../web/.next/standalone');
 }
 
+function getNextRuntimeCommand(): string {
+  if (app.isPackaged) {
+    return process.execPath;
+  }
+  return 'node';
+}
+
+function getNextRuntimeEnv(): Record<string, string> {
+  if (app.isPackaged) {
+    return { ELECTRON_RUN_AS_NODE: '1' };
+  }
+  return {};
+}
+
 function getDevPort(): number | null {
   const envPort = process.env.NEXTJS_PORT;
   if (envPort) {
@@ -183,26 +197,22 @@ async function startNextServer(): Promise<number> {
 
   logger.info('main', `Starting Next.js server on port ${port}...`);
 
-  processManager = new ProcessManager(
-    [
-      {
-        name: 'nextjs',
-        command: 'node',
-        args: ['server.js'],
-        cwd: standalonePath,
-        env: {
-          PORT: port.toString(),
-          HOSTNAME: '127.0.0.1',
-          AUTH_TOKEN: authToken,
-          ELECTRON_USER_DATA: storagePaths.dataRoot,
-          DATABASE_PATH: storagePaths.dbPath,
-          CAPTURE_ROOT: storagePaths.captureRoot,
-        },
-        maxRestarts: 2,
-      },
-    ],
-    logger,
-  );
+  await processManager.addProcess({
+    name: 'nextjs',
+    command: getNextRuntimeCommand(),
+    args: ['server.js'],
+    cwd: standalonePath,
+    env: {
+      ...getNextRuntimeEnv(),
+      PORT: port.toString(),
+      HOSTNAME: '127.0.0.1',
+      AUTH_TOKEN: authToken,
+      ELECTRON_USER_DATA: storagePaths.dataRoot,
+      DATABASE_PATH: storagePaths.dbPath,
+      CAPTURE_ROOT: storagePaths.captureRoot,
+    },
+    maxRestarts: 2,
+  });
 
   await processManager.start('nextjs');
 
@@ -225,11 +235,6 @@ async function startCollector(): Promise<void> {
   const storagePaths = resolveCollectorStoragePaths(loadedCollectorConfig);
   ensureCollectorStoragePaths(storagePaths);
 
-  console.log('[startCollector] Command:', collectorPath);
-  console.log('[startCollector] Args:', collectorArgs);
-  console.log('[startCollector] Cwd:', collectorCwd);
-  console.log('[startCollector] Command exists:', require('fs').existsSync(collectorPath));
-
   const processConfig: ProcessConfig = {
     name: 'collector',
     command: collectorPath,
@@ -239,11 +244,7 @@ async function startCollector(): Promise<void> {
     maxRestarts: 3,
   };
 
-  console.log('[startCollector] Creating ProcessManager...');
-  processManager = new ProcessManager(
-    [processConfig],
-    logger,
-  );
+  await processManager.addProcess(processConfig);
 
   // Listen for state changes to update tray (US4 - T033)
   processManager.onStatusChange((state) => {
@@ -258,9 +259,7 @@ async function startCollector(): Promise<void> {
   });
 
   logger.info('main', 'Starting collector...');
-  console.log('[startCollector] Calling processManager.start...');
   await processManager.start('collector');
-  console.log('[startCollector] processManager.start returned');
   logger.info('main', 'Collector started');
 }
 
@@ -373,14 +372,8 @@ async function initialize(): Promise<void> {
 
   // Always start collector (both dev and production mode)
   try {
-    console.log('[main] Starting collector...');
-    console.log('[main] Collector path:', getCollectorPath());
-    console.log('[main] Collector args:', getCollectorArgs());
-    console.log('[main] Collector cwd:', getCollectorCwd());
     await startCollector();
-    console.log('[main] Collector started successfully');
   } catch (err) {
-    console.error('[main] Failed to start collector:', err);
     logger.error('main', `Failed to start collector: ${err}`);
   }
 

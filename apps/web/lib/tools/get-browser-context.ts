@@ -1,6 +1,7 @@
 import { ActivityRepository } from "@/lib/repository";
 import { formatLocalDateTime } from "@/lib/time-format";
 import type { ToolContext, ToolDefinition } from "@/types/tools";
+import { assertToolPermission } from "./permissions";
 
 export const getBrowserContextSchema: ToolDefinition = {
   name: "getBrowserContext",
@@ -20,6 +21,7 @@ export function getBrowserContext(
   context: ToolContext,
   args: Record<string, unknown>,
 ): Record<string, unknown> {
+  assertToolPermission(context, "browserContext", "getBrowserContext");
   const rangeId = String(args.range_id || "");
   const query = String(args.query || "").toLowerCase();
   const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 100);

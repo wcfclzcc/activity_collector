@@ -15,6 +15,19 @@ interface LlmConfig {
   timeout_sec: number;
   temperature: number;
   max_tool_rounds: number;
+  permissions: {
+    ocr: {
+      enabled: boolean;
+      allowSensitiveApps: boolean;
+      deniedAppPatterns: string[];
+    };
+    tools: {
+      screenshotEvidence: boolean;
+      browserContext: boolean;
+      devContext: boolean;
+      interactionText: boolean;
+    };
+  };
 }
 
 const DEFAULT_FORM: LlmConfig = {
@@ -22,9 +35,22 @@ const DEFAULT_FORM: LlmConfig = {
   model: "gpt-5.5",
   base_url: "https://socheap.ai/v1",
   provider: "openai_compatible",
-  timeout_sec: 60,
+  timeout_sec: 180,
   temperature: 0.2,
   max_tool_rounds: 30,
+  permissions: {
+    ocr: {
+      enabled: true,
+      allowSensitiveApps: true,
+      deniedAppPatterns: [],
+    },
+    tools: {
+      screenshotEvidence: true,
+      browserContext: true,
+      devContext: true,
+      interactionText: true,
+    },
+  },
 };
 
 export function LlmSettings({ onConfigChange }: LlmSettingsProps) {
@@ -37,6 +63,19 @@ export function LlmSettings({ onConfigChange }: LlmSettingsProps) {
 
   const updateField = <K extends keyof LlmConfig>(key: K, value: LlmConfig[K]) => {
     setConfig((current) => ({ ...current, [key]: value }));
+  };
+
+  const updatePermission = (group: "ocr" | "tools", key: string, value: boolean | string[]) => {
+    setConfig((current) => ({
+      ...current,
+      permissions: {
+        ...current.permissions,
+        [group]: {
+          ...current.permissions[group],
+          [key]: value,
+        },
+      },
+    }));
   };
 
   const loadConfig = useCallback(async () => {
@@ -181,10 +220,10 @@ export function LlmSettings({ onConfigChange }: LlmSettingsProps) {
             min="10"
             max="300"
             value={config.timeout_sec}
-            onChange={(e) => updateField("timeout_sec", Number.parseInt(e.target.value, 10) || 60)}
+            onChange={(e) => updateField("timeout_sec", Number.parseInt(e.target.value, 10) || 180)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
-          <p className="mt-1 text-sm text-gray-500">范围：10 - 300 秒，默认 60 秒</p>
+          <p className="mt-1 text-sm text-gray-500">范围：10 - 300 秒，默认 180 秒</p>
         </div>
 
         <div>
@@ -227,6 +266,83 @@ export function LlmSettings({ onConfigChange }: LlmSettingsProps) {
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <p className="mt-1 text-sm text-gray-500">范围：1 - 100，默认 30</p>
+        </div>
+
+        <div className="border-t pt-4 space-y-3">
+          <h4 className="font-medium text-gray-900">分析权限</h4>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-700">允许截图 OCR</span>
+            <input
+              type="checkbox"
+              checked={config.permissions.ocr.enabled}
+              onChange={(e) => updatePermission("ocr", "enabled", e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-700">允许微信/聊天工具 OCR</span>
+            <input
+              type="checkbox"
+              checked={config.permissions.ocr.allowSensitiveApps}
+              onChange={(e) => updatePermission("ocr", "allowSensitiveApps", e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-700">允许截图证据采样</span>
+            <input
+              type="checkbox"
+              checked={config.permissions.tools.screenshotEvidence}
+              onChange={(e) => updatePermission("tools", "screenshotEvidence", e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-700">允许浏览器上下文</span>
+            <input
+              type="checkbox"
+              checked={config.permissions.tools.browserContext}
+              onChange={(e) => updatePermission("tools", "browserContext", e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-700">允许开发上下文</span>
+            <input
+              type="checkbox"
+              checked={config.permissions.tools.devContext}
+              onChange={(e) => updatePermission("tools", "devContext", e.target.checked)}
+            />
+          </label>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-700">允许文本上下文分析</span>
+            <input
+              type="checkbox"
+              checked={config.permissions.tools.interactionText}
+              onChange={(e) => updatePermission("tools", "interactionText", e.target.checked)}
+            />
+          </label>
+          <div>
+            <label
+              htmlFor="denied-app-patterns"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              OCR 禁止应用关键词
+            </label>
+            <input
+              id="denied-app-patterns"
+              type="text"
+              value={config.permissions.ocr.deniedAppPatterns.join(", ")}
+              onChange={(e) =>
+                updatePermission(
+                  "ocr",
+                  "deniedAppPatterns",
+                  e.target.value
+                    .split(",")
+                    .map((item) => item.trim())
+                    .filter(Boolean),
+                )
+              }
+              placeholder="例如: 银行, password manager"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
         </div>
       </div>
 

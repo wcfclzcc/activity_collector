@@ -82,15 +82,13 @@ export class ProcessManager {
 
       child.stdout?.on('data', (data) => {
         const msg = data.toString().trim();
-        console.log(`[ProcessManager:${name}] stdout: ${msg}`);
-        if (msg) {
+        if (msg && name !== 'collector') {
           this.logger.info(name as 'collector' | 'nextjs', msg);
         }
       });
 
       child.stderr?.on('data', (data) => {
         const msg = data.toString().trim();
-        console.log(`[ProcessManager:${name}] stderr: ${msg}`);
         if (msg) {
           this.logger.warn(name as 'collector' | 'nextjs', msg);
         }
