@@ -21,4 +21,13 @@ describe("parseTimeRange", () => {
     expect(result.timeRange.start.getHours()).toBe(12);
     expect(result.timeRange.end.getHours()).toBe(17);
   });
+
+  it("parses Chinese numeral recent days", () => {
+    const result = parseTimeRange("最近十天", new Date(2026, 6, 4, 15, 30));
+
+    expect(result.timeRange.label).toBe("最近10天");
+    expect(result.timeRange.start.getFullYear()).toBe(2026);
+    expect(result.timeRange.start.getMonth()).toBe(5);
+    expect(result.timeRange.start.getDate()).toBe(25);
+  });
 });

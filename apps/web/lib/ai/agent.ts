@@ -4,18 +4,13 @@ import { createMessage, updateConversation } from "@/lib/db/queries";
 import { initDatabase } from "@/lib/repository";
 import { requireExistingDirectoryEnv } from "@/lib/runtime-config";
 import type { ToolContext } from "@/types/tools";
-import { buildExecutablePlan, executePlan } from "./executor";
+import { runEvidenceLoop } from "./evidence-loop";
 import { loadLlmConfig } from "./llm-config";
-import { createPlan } from "./planner";
-import { formatPlanningSummary, formatVerificationSummary } from "./planning-summary";
 import {
   createAgentRunLogger,
   logStage,
   summarizeQuestion,
-  type AgentRunLogger,
 } from "./run-logger";
-import { synthesizeAnswer } from "./synthesizer";
-import { appendVerificationNotice, verifyAnswer } from "./verifier";
 
 export interface AgentResult {
   response: Response;
@@ -77,178 +72,121 @@ function streamAgentRun({
           timelines: new Map(),
         };
 
-        const planning = await logStage(
+        const analysis = await logStage(
           runLogger,
-          "planner",
+          "evidenceLoop",
           { question: summarizeQuestion(question) },
-          () => createPlan(question, context, recentConversation, runLogger),
+          () =>
+            runEvidenceLoop({
+              question,
+              context,
+              recentConversation,
+              logger: runLogger,
+              callbacks: {
+                onThinking: async (message, data) => {
+                  runLogger.info("analysis:thinking", { message, data });
+                  await createMessage(
+                    nanoid(),
+                    conversationId,
+                    "assistant",
+                    "thinking",
+                    message,
+                    "evidence_loop",
+                    data,
+                  );
+                },
+                onToolStart: (call) => {
+                  runLogger.info("tool:start", {
+                    stepId: call.id,
+                    capability: call.toolName,
+                    input: call.input,
+                    purpose: call.purpose,
+                  });
+                  writer.write({
+                    type: "tool-input-available",
+                    toolCallId: call.id,
+                    toolName: call.toolName,
+                    input: call.input,
+                  });
+                },
+                onToolFinish: async (item) => {
+                  runLogger.info("tool:finish", {
+                    stepId: item.toolCallId,
+                    capability: item.toolName,
+                    outputSummary: item.summary,
+                  });
+                  writer.write({
+                    type: "tool-output-available",
+                    toolCallId: item.toolCallId,
+                    output: item.data,
+                  });
+                  await createMessage(
+                    nanoid(),
+                    conversationId,
+                    "tool",
+                    "tool_result",
+                    `${item.toolName}: ${item.summary}`,
+                    item.toolName,
+                    item.input,
+                    { id: item.id, summary: item.summary, data: item.data },
+                  );
+                },
+              },
+            }),
         );
-        const planningSummary = formatPlanningSummary(planning);
+        await updateConversation(conversationId, {
+          intent: analysis.understanding.intent,
+          toolCallsCount: analysis.toolCallsCount,
+          ...extractConversationRange(analysis.evidence),
+        });
         await createMessage(
           nanoid(),
           conversationId,
           "assistant",
           "plan",
-          planningSummary,
-          "planner",
+          JSON.stringify(
+            {
+              intent: analysis.understanding.intent,
+              target: analysis.understanding.target,
+              rounds: analysis.rounds.map((round) => ({
+                round: round.round,
+                status: round.decision.status,
+                reasoning: round.decision.reasoning,
+                toolCalls: round.decision.nextToolCalls.map((call) => call.toolName),
+              })),
+            },
+            null,
+            2,
+          ),
+          "evidence_loop",
           { question },
-          planning,
-        );
-        await updateConversation(conversationId, {
-          intent: planning.intent,
-          toolCallsCount: 0,
-        });
-
-        const executablePlan = await logStage(
-          runLogger,
-          "buildExecutablePlan",
-          { routeType: planning.routeType, recipeId: planning.recipeId },
-          async () => buildExecutablePlan(planning, context),
-        );
-
-        if (executablePlan.validationStatus === "needs_clarification") {
-          const execution = {
-            id: nanoid(),
-            planId: executablePlan.id,
-            status: "skipped" as const,
-            stepResults: [],
-            evidence: [],
-            warnings: executablePlan.validationErrors,
-          };
-          const draft = await logStage(
-            runLogger,
-            "synthesizer",
-            { routeType: executablePlan.routeType, executionStatus: execution.status },
-            () =>
-              synthesizeAnswer({
-                question,
-                recentConversation,
-                planning,
-                executablePlan,
-                execution,
-                logger: runLogger,
-              }),
-          );
-          await createMessage(
-            nanoid(),
-            conversationId,
-            "assistant",
-            "synthesis",
-            draft.content,
-            "synthesizer",
-            { planning, execution },
-            draft,
-          );
-          await writeFinalAnswer(writer, conversationId, draft.content);
-          return;
-        }
-
-        if (executablePlan.validationStatus === "invalid") {
-          throw new Error(`当前分析计划无法执行：${executablePlan.validationErrors.join("; ")}`);
-        }
-
-        const execution = await logStage(runLogger, "executePlan", {
-          routeType: executablePlan.routeType,
-          stepCount: executablePlan.steps.length,
-        }, () => executePlan(executablePlan, context, {
-          onStepStart: (step) => {
-            runLogger.info("tool:start", {
-              stepId: step.id,
-              capability: step.capability,
-              input: step.input,
-            });
-            writer.write({
-              type: "tool-input-available",
-              toolCallId: step.id,
-              toolName: step.capability,
-              input: step.input,
-            });
-          },
-          onStepFinish: async (step) => {
-            runLogger.info("tool:finish", {
-              stepId: step.stepId,
-              capability: step.capability,
-              status: step.status,
-              error: step.error,
-              outputSummary: step.outputSummary,
-            });
-            if (step.status === "failed") {
-              writer.write({
-                type: "tool-output-error",
-                toolCallId: step.stepId,
-                errorText: step.error || "工具执行失败",
-              });
-            } else {
-              writer.write({
-                type: "tool-output-available",
-                toolCallId: step.stepId,
-                output: step.outputSummary,
-              });
-            }
-            await createMessage(
-              nanoid(),
-              conversationId,
-              "tool",
-              "plan_step",
-              `${step.capability}: ${step.status}`,
-              step.capability,
-              step.inputSummary,
-              step.outputSummary,
-            );
-          },
-        }));
-
-        const draft = await logStage(
-          runLogger,
-          "synthesizer",
           {
-            routeType: executablePlan.routeType,
-            executionStatus: execution.status,
-            stepCount: execution.stepResults.length,
+            understanding: analysis.understanding,
+            rounds: analysis.rounds,
           },
-          () =>
-            synthesizeAnswer({
-              question,
-              recentConversation,
-              planning,
-              executablePlan,
-              execution,
-              logger: runLogger,
-            }),
         );
         await createMessage(
           nanoid(),
           conversationId,
           "assistant",
           "synthesis",
-          draft.content,
-          "synthesizer",
-          { planning, execution },
-          draft,
-        );
-
-        const verification = await logStage(
-          runLogger,
-          "verifier",
-          { majorClaims: draft.majorClaims.length },
-          async () => verifyAnswer({ draft, execution, planning }),
+          analysis.draft.content,
+          "evidence_synthesizer",
+          { evidenceCount: analysis.evidence.length },
+          analysis.draft,
         );
         await createMessage(
           nanoid(),
           conversationId,
           "assistant",
           "verification",
-          formatVerificationSummary(verification),
-          "verifier",
-          { majorClaims: draft.majorClaims },
-          verification,
+          JSON.stringify(analysis.verification, null, 2),
+          "evidence_verifier",
+          { majorClaims: analysis.draft.majorClaims },
+          analysis.verification,
         );
 
-        await writeFinalAnswer(
-          writer,
-          conversationId,
-          appendVerificationNotice(draft.content, verification),
-        );
+        await writeFinalAnswer(writer, conversationId, analysis.draft.content);
         runLogger.info("agent:success", {
           conversationId,
           elapsedMs: Date.now() - startedAt,
@@ -268,6 +206,19 @@ function streamAgentRun({
   });
 
   return createUIMessageStreamResponse({ stream });
+}
+
+function extractConversationRange(evidence: Array<{ toolName: string; data: unknown }>) {
+  const rangeEvidence = evidence.find((item) => item.toolName === "resolve_time_range");
+  const data = rangeEvidence?.data;
+  if (!data || typeof data !== "object") return {};
+  const requestedRange = (data as Record<string, unknown>).requested_range;
+  if (!requestedRange || typeof requestedRange !== "object") return {};
+  const record = requestedRange as Record<string, unknown>;
+  return {
+    timeRangeStart: typeof record.start === "string" ? record.start : undefined,
+    timeRangeEnd: typeof record.end === "string" ? record.end : undefined,
+  };
 }
 
 function formatAgentError(error: unknown): string {

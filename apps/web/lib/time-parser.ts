@@ -2,7 +2,7 @@ import type { TimeParseResult, TimeRange } from "@/types/activity";
 
 const DATE_RE = /(?:(20\d{2})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?/;
 const DAY_RE = /(?<!\d)(\d{1,2})[号日]/;
-const RECENT_DAYS_RE = /最近(\d+)?[天日]/;
+const RECENT_DAYS_RE = /最近\s*(\d+|[一二两三四五六七八九十两〇零]+)?\s*[天日]/;
 const DATE_RANGE_RE =
   /(?:(20\d{2})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?\s*[到至~-]\s*(?:(20\d{2})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?/;
 
@@ -58,6 +58,45 @@ function applyDayPart(range: TimeRange, text: string): TimeRange {
   };
 }
 
+function parseChineseInteger(text: string): number | null {
+  const normalized = text.replace(/两/g, "二").replace(/[〇零]/g, "零");
+  if (!normalized) return null;
+  const digitMap: Record<string, number> = {
+    零: 0,
+    一: 1,
+    二: 2,
+    三: 3,
+    四: 4,
+    五: 5,
+    六: 6,
+    七: 7,
+    八: 8,
+    九: 9,
+  };
+  if (!normalized.includes("十")) {
+    let value = 0;
+    for (const char of normalized) {
+      const digit = digitMap[char];
+      if (digit === undefined) return null;
+      value = value * 10 + digit;
+    }
+    return value;
+  }
+
+  const [tensPart, onesPart = ""] = normalized.split("十");
+  const tens = tensPart ? digitMap[tensPart] : 1;
+  if (tens === undefined) return null;
+  const ones = onesPart ? digitMap[onesPart] : 0;
+  if (ones === undefined) return null;
+  return tens * 10 + ones;
+}
+
+function parseRecentDaysValue(value: string | undefined, defaultRecentDays: number) {
+  if (!value) return defaultRecentDays;
+  if (/^\d+$/.test(value)) return parseInt(value, 10);
+  return parseChineseInteger(value) ?? defaultRecentDays;
+}
+
 export function parseTimeRange(text: string, now?: Date, defaultRecentDays = 7): TimeParseResult {
   const current = now || new Date();
   const normalized = text.trim();
@@ -84,10 +123,7 @@ export function parseTimeRange(text: string, now?: Date, defaultRecentDays = 7):
   // 最近 N 天
   const recentMatch = normalized.match(RECENT_DAYS_RE);
   if (recentMatch) {
-    const days = Math.max(
-      1,
-      Math.min(parseInt(recentMatch[1] || String(defaultRecentDays), 10), 31),
-    );
+    const days = Math.max(1, Math.min(parseRecentDaysValue(recentMatch[1], defaultRecentDays), 31));
     const startDay = new Date(current);
     startDay.setDate(startDay.getDate() - days + 1);
 

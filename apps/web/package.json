@@ -13,6 +13,7 @@
     "db:push": "drizzle-kit push",
     "test": "vitest",
     "eval:agent": "tsx scripts/evaluate-agent.ts",
+    "memory:daily": "tsx scripts/build-daily-memory.ts",
     "llm:check": "tsx scripts/check-llm.ts"
   },
   "dependencies": {

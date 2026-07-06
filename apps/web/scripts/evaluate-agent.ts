@@ -1,9 +1,5 @@
-import { buildExecutablePlan, executePlan } from "../lib/ai/executor";
+import { runEvidenceLoop } from "../lib/ai/evidence-loop";
 import { DEFAULT_ANALYSIS_PERMISSIONS } from "../lib/ai/llm-config";
-import type { RouteType } from "../lib/ai/plan-schema";
-import { createPlan } from "../lib/ai/planner";
-import { synthesizeAnswer } from "../lib/ai/synthesizer";
-import { verifyAnswer } from "../lib/ai/verifier";
 import { ActivityRepository, initDatabase } from "../lib/repository";
 import { loadProjectEnvConfig, requireExistingDirectoryEnv } from "../lib/runtime-config";
 import type { ToolContext } from "../types/tools";
@@ -13,121 +9,92 @@ loadProjectEnvConfig();
 interface EvaluationCase {
   id: string;
   question: string;
-  expectedRouteType: RouteType;
-  expectedRecipeId?: string;
-  expectedNeedsClarification?: boolean;
   expectedData?: {
     start: string;
     end: string;
     minRawEvents: number;
     minFrames?: number;
   };
+  minEvidenceItems: number;
+  minToolCalls: number;
+  requiredToolNames?: string[];
 }
 
 const evaluationCases: EvaluationCase[] = [
   {
-    id: "quick-main-apps",
-    question: "2026-06-16 主要用了哪些应用？",
-    expectedRouteType: "quick",
-    expectedRecipeId: "quick_app_usage",
-    expectedData: {
-      start: "2026-06-16T00:00:00",
-      end: "2026-06-16T23:59:59",
-      minRawEvents: 100,
-    },
-  },
-  {
-    id: "quick-code-activity",
-    question: "2026-06-16 下午我在 Code 里做了什么？",
-    expectedRouteType: "quick",
-    expectedRecipeId: "quick_activity_lookup",
-    expectedData: {
-      start: "2026-06-16T12:00:00",
-      end: "2026-06-16T23:59:59",
-      minRawEvents: 100,
-    },
-  },
-  {
     id: "daily-report",
     question: "生成 2026-06-16 的日报",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "daily_report",
     expectedData: {
       start: "2026-06-16T00:00:00",
       end: "2026-06-16T23:59:59",
       minRawEvents: 100,
       minFrames: 100,
     },
-  },
-  {
-    id: "weekly-report",
-    question: "生成 2026-06-15 到 2026-06-18 的周报",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "weekly_report",
-    expectedData: {
-      start: "2026-06-15T00:00:00",
-      end: "2026-06-18T23:59:59",
-      minRawEvents: 1000,
-      minFrames: 100,
-    },
+    minEvidenceItems: 4,
+    minToolCalls: 4,
   },
   {
     id: "project-progress",
     question: "总结 2026-06-09 到 2026-06-16 activity_collector 的项目进展",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "project_progress",
     expectedData: {
       start: "2026-06-09T00:00:00",
       end: "2026-06-16T23:59:59",
       minRawEvents: 1000,
       minFrames: 100,
     },
+    minEvidenceItems: 5,
+    minToolCalls: 5,
   },
   {
-    id: "task-review",
-    question: "2026-06-16 有哪些可能没完成的事情？",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "task_review",
+    id: "miniapp-memory-progress",
+    question: "小程序这个项目最近十天进展怎么样",
     expectedData: {
-      start: "2026-06-16T00:00:00",
-      end: "2026-06-16T23:59:59",
+      start: "2026-06-27T00:00:00",
+      end: "2026-07-06T23:59:59",
       minRawEvents: 100,
+      minFrames: 100,
     },
+    minEvidenceItems: 2,
+    minToolCalls: 2,
+    requiredToolNames: ["getProjectMemory"],
   },
   {
-    id: "focus-review",
-    question: "复盘一下 2026-06-16 下午的专注情况和上下文切换",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "focus_review",
+    id: "activity-memory-progress",
+    question: "activity_collector 最近三天进展怎么样",
     expectedData: {
-      start: "2026-06-16T12:00:00",
-      end: "2026-06-16T23:59:59",
+      start: "2026-07-04T00:00:00",
+      end: "2026-07-06T23:59:59",
       minRawEvents: 100,
+      minFrames: 100,
     },
+    minEvidenceItems: 2,
+    minToolCalls: 2,
+    requiredToolNames: ["getProjectMemory"],
+  },
+  {
+    id: "sub2api-memory-progress",
+    question: "Sub2API 最近三天进展怎么样",
+    expectedData: {
+      start: "2026-07-04T00:00:00",
+      end: "2026-07-06T23:59:59",
+      minRawEvents: 100,
+      minFrames: 100,
+    },
+    minEvidenceItems: 2,
+    minToolCalls: 2,
+    requiredToolNames: ["getProjectMemory"],
   },
   {
     id: "work-session-review",
     question: "复盘 2026-06-16 下午 activity_collector 的工作过程",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "work_session_review",
     expectedData: {
       start: "2026-06-16T12:00:00",
       end: "2026-06-16T23:59:59",
       minRawEvents: 100,
       minFrames: 100,
     },
-  },
-  {
-    id: "project-clarification",
-    question: "总结最近一周这个项目的进展",
-    expectedRouteType: "recipe",
-    expectedRecipeId: "project_progress",
-    expectedNeedsClarification: true,
-  },
-  {
-    id: "capability-question",
-    question: "你能做什么？",
-    expectedRouteType: "direct_answer",
+    minEvidenceItems: 5,
+    minToolCalls: 5,
   },
 ];
 
@@ -157,23 +124,11 @@ function createContext(): ToolContext {
     db: initDatabase(),
     captureRoot: requireExistingDirectoryEnv("CAPTURE_ROOT"),
     permissions: DEFAULT_ANALYSIS_PERMISSIONS,
-    now: new Date("2026-07-04T20:30:00+08:00"),
+    now: new Date("2026-07-06T16:45:00+08:00"),
     ranges: new Map(),
     profiles: new Map(),
     timelines: new Map(),
   };
-}
-
-function assertEqual(actual: unknown, expected: unknown, label: string) {
-  if (actual !== expected) {
-    throw new Error(`${label} mismatch: expected ${String(expected)}, got ${String(actual)}`);
-  }
-}
-
-function assertNonEmptyAnswer(content: string) {
-  if (content.trim().length < 20) {
-    throw new Error(`synthesized answer is too short: ${JSON.stringify(content)}`);
-  }
 }
 
 function parseLocalDateTime(value: string) {
@@ -220,6 +175,16 @@ function assertLocalDataAvailable(testCase: EvaluationCase, context: ToolContext
   }
 }
 
+function assertAnswerQuality(testCase: EvaluationCase, content: string) {
+  const normalized = content.replace(/\s+/g, " ").trim();
+  if (normalized.length < 120) {
+    throw new Error(`answer is too short for ${testCase.id}: ${JSON.stringify(normalized)}`);
+  }
+  if (!/证据|依据|窗口|时间线|OCR|数据|截图|浏览器|开发|活动/.test(normalized)) {
+    throw new Error(`answer does not describe evidence basis for ${testCase.id}`);
+  }
+}
+
 async function evaluateCase(testCase: EvaluationCase) {
   const context = createContext();
 
@@ -227,129 +192,86 @@ async function evaluateCase(testCase: EvaluationCase) {
   console.log(`QUESTION ${testCase.question}`);
   assertLocalDataAvailable(testCase, context);
 
-  const planning = await createPlan(testCase.question, context, []);
-  console.log(
-    "PLAN",
-    JSON.stringify(
-      {
-        intent: planning.intent,
-        routeType: planning.routeType,
-        recipeId: planning.recipeId,
-        needsClarification: planning.needsClarification,
-        timeRangeHint: planning.timeRangeHint,
-        target: planning.target,
-      },
-      null,
-      2,
-    ),
-  );
-  assertEqual(planning.routeType, testCase.expectedRouteType, "routeType");
-  if (testCase.expectedRecipeId) {
-    assertEqual(planning.recipeId, testCase.expectedRecipeId, "recipeId");
-  }
-  if (testCase.expectedNeedsClarification !== undefined) {
-    assertEqual(
-      planning.needsClarification,
-      testCase.expectedNeedsClarification,
-      "needsClarification",
-    );
-  }
-
-  const executablePlan = buildExecutablePlan(planning, context);
-  console.log(
-    "STEPS",
-    executablePlan.steps.map((step) => `${step.id}:${step.capability}`).join(", ") || "(none)",
-  );
-
-  if (executablePlan.validationStatus === "needs_clarification") {
-    const execution = {
-      id: `eval-${testCase.id}`,
-      planId: executablePlan.id,
-      status: "skipped" as const,
-      stepResults: [],
-      evidence: [],
-      warnings: executablePlan.validationErrors,
-    };
-    const draft = await synthesizeAnswer({
-      question: testCase.question,
-      planning,
-      executablePlan,
-      execution,
-    });
-    assertNonEmptyAnswer(draft.content);
-    console.log("ANSWER_PREVIEW", draft.content.replace(/\s+/g, " ").slice(0, 700));
-    return;
-  }
-
-  if (executablePlan.validationStatus !== "valid") {
-    throw new Error(
-      `plan validation failed: ${executablePlan.validationStatus} ${executablePlan.validationErrors.join("; ")}`,
-    );
-  }
-
-  const execution = await executePlan(executablePlan, context, {
-    onStepStart: (step) =>
-      console.log("STEP_START", step.id, step.capability, JSON.stringify(step.input)),
-    onStepFinish: (result) =>
-      console.log(
-        "STEP_FINISH",
-        result.stepId,
-        result.status,
-        JSON.stringify(result.outputSummary).slice(0, 260),
-      ),
-  });
-
-  console.log(
-    "EXECUTION",
-    JSON.stringify(
-      {
-        status: execution.status,
-        coverage: execution.dataCoverage,
-        warnings: execution.warnings,
-      },
-      null,
-      2,
-    ),
-  );
-  if (execution.status === "failed") {
-    throw new Error(`execution failed for ${testCase.id}`);
-  }
-
-  const draft = await synthesizeAnswer({
+  const result = await runEvidenceLoop({
     question: testCase.question,
-    planning,
-    executablePlan,
-    execution,
+    context,
+    callbacks: {
+      onThinking: (message, data) => console.log("THINKING", message, JSON.stringify(data ?? {})),
+      onToolStart: (call) =>
+        console.log("TOOL_START", call.id, call.toolName, JSON.stringify(call.input)),
+      onToolFinish: (item) => console.log("TOOL_FINISH", item.toolCallId, item.summary),
+    },
   });
-  assertNonEmptyAnswer(draft.content);
 
-  const verification = verifyAnswer({ draft, execution, planning });
+  console.log(
+    "UNDERSTANDING",
+    JSON.stringify(
+      {
+        intent: result.understanding.intent,
+        activityQuestion: result.understanding.activityQuestion,
+        timeRange: result.understanding.timeRange,
+        target: result.understanding.target,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(
+    "ROUNDS",
+    JSON.stringify(
+      result.rounds.map((round) => ({
+        round: round.round,
+        status: round.decision.status,
+        reasoning: round.decision.reasoning,
+        tools: round.decision.nextToolCalls.map((call) => call.toolName),
+      })),
+      null,
+      2,
+    ),
+  );
   console.log(
     "VERIFY",
     JSON.stringify(
       {
-        status: verification.status,
-        requiredRevision: verification.requiredRevision,
-        warnings: verification.warnings,
+        status: result.verification.status,
+        requiredRevision: result.verification.requiredRevision,
+        warnings: result.verification.warnings,
       },
       null,
       2,
     ),
   );
-  if (verification.requiredRevision) {
+
+  if (result.evidence.length < testCase.minEvidenceItems) {
+    throw new Error(
+      `too few evidence items for ${testCase.id}: ${result.evidence.length} < ${testCase.minEvidenceItems}`,
+    );
+  }
+  if (result.toolCallsCount < testCase.minToolCalls) {
+    throw new Error(
+      `too few tool calls for ${testCase.id}: ${result.toolCallsCount} < ${testCase.minToolCalls}`,
+    );
+  }
+  for (const requiredToolName of testCase.requiredToolNames ?? []) {
+    if (!result.evidence.some((item) => item.toolName === requiredToolName)) {
+      throw new Error(`required tool was not used for ${testCase.id}: ${requiredToolName}`);
+    }
+  }
+  if (result.verification.requiredRevision) {
     throw new Error(`verification requires revision for ${testCase.id}`);
   }
+  assertAnswerQuality(testCase, result.draft.content);
 
-  console.log("ANSWER_PREVIEW", draft.content.replace(/\s+/g, " ").slice(0, 700));
+  console.log("ANSWER_PREVIEW", result.draft.content.replace(/\s+/g, " ").slice(0, 900));
 }
 
 async function main() {
   const cases = selectedCases();
-  console.log(`Agent evaluation cases: ${cases.length}`);
+  console.log(`Agent evidence-loop evaluation cases: ${cases.length}`);
   for (const testCase of cases) {
     await evaluateCase(testCase);
   }
-  console.log("\nAgent evaluation completed.");
+  console.log("\nAgent evidence-loop evaluation completed.");
 }
 
 main().catch((error) => {

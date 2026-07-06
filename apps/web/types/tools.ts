@@ -51,6 +51,11 @@ export interface AnalysisPermissions {
 
 export type ToolName =
   | "resolve_time_range"
+  | "getProjectMemory"
+  | "getTaskMemory"
+  | "getDailyMemory"
+  | "searchMemoryEvidence"
+  | "applyUserCorrection"
   | "get_activity_profile"
   | "get_top_windows"
   | "get_timeline"

@@ -2,6 +2,7 @@ import type { JSONSchema7 } from "ai";
 import { jsonSchema, tool } from "ai";
 import type { ToolContext, ToolDefinition, ToolHandler } from "@/types/tools";
 import { analyzeFocusTime, analyzeFocusTimeSchema } from "./analyze-focus-time";
+import { applyUserCorrection, applyUserCorrectionSchema } from "./apply-user-correction";
 import { clusterTimeline, clusterTimelineSchema } from "./cluster-timeline";
 import { deduplicateScreenshots, deduplicateScreenshotsSchema } from "./deduplicate-screenshots";
 import { detectOpenTasks, detectOpenTasksSchema } from "./detect-open-tasks";
@@ -15,14 +16,18 @@ import {
 import { generateTaskReview, generateTaskReviewSchema } from "./generate-task-review";
 import { getActivityProfile, getActivityProfileSchema } from "./get-activity-profile";
 import { getBrowserContext, getBrowserContextSchema } from "./get-browser-context";
+import { getDailyMemory, getDailyMemorySchema } from "./get-daily-memory";
 import { getDevContext, getDevContextSchema } from "./get-dev-context";
 import { getEvidence, getEvidenceSchema } from "./get-evidence";
+import { getProjectMemory, getProjectMemorySchema } from "./get-project-memory";
+import { getTaskMemory, getTaskMemorySchema } from "./get-task-memory";
 import { getTimeline, getTimelineSchema } from "./get-timeline";
 import { getTopWindows, getTopWindowsSchema } from "./get-top-windows";
 import { identifyProject, identifyProjectSchema } from "./identify-project";
 import { ocrScreenshots, ocrScreenshotsSchema } from "./ocr-screenshots";
 import { reconstructWorkSession, reconstructWorkSessionSchema } from "./reconstruct-work-session";
 import { resolveTimeRange, resolveTimeRangeSchema } from "./resolve-time-range";
+import { searchMemoryEvidence, searchMemoryEvidenceSchema } from "./search-memory-evidence";
 import { searchTopic, searchTopicSchema } from "./search-topic";
 
 type ModuleToolHandler = (
@@ -35,6 +40,11 @@ const TOOL_MODULES: Array<{
   handler: ModuleToolHandler;
 }> = [
   { schema: resolveTimeRangeSchema, handler: resolveTimeRange },
+  { schema: getProjectMemorySchema, handler: getProjectMemory },
+  { schema: getTaskMemorySchema, handler: getTaskMemory },
+  { schema: getDailyMemorySchema, handler: getDailyMemory },
+  { schema: searchMemoryEvidenceSchema, handler: searchMemoryEvidence },
+  { schema: applyUserCorrectionSchema, handler: applyUserCorrection },
   { schema: getActivityProfileSchema, handler: getActivityProfile },
   { schema: getTimelineSchema, handler: getTimeline },
   { schema: getTopWindowsSchema, handler: getTopWindows },
