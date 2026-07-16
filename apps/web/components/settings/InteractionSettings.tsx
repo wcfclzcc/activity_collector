@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useElectron } from '@/components/electron-provider';
+import { useCallback, useEffect, useState } from "react";
+import { useElectron } from "@/components/electron-provider";
 
 interface InteractionSettingsProps {
   onConfigChange?: () => void;
@@ -24,15 +24,7 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    if (isElectron && window.electron) {
-      loadConfig();
-    } else {
-      setLoading(false);
-    }
-  }, [isElectron]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
       const result = await window.electron!.collector.getConfig();
@@ -49,12 +41,20 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
         setFlushIntervalSec(interaction.flush_interval_sec);
         setMaxBatchSize(interaction.max_batch_size);
       }
-    } catch (err) {
-      setError('加载配置失败');
+    } catch (_err) {
+      setError("加载配置失败");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isElectron && window.electron) {
+      loadConfig();
+    } else {
+      setLoading(false);
+    }
+  }, [isElectron, loadConfig]);
 
   const handleSave = async () => {
     if (!isElectron || !window.electron) return;
@@ -63,7 +63,7 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.updateConfig('interaction', {
+      const result = await window.electron.collector.updateConfig("interaction", {
         enabled,
         mouse_move_enabled: mouseMoveEnabled,
         mouse_click_enabled: mouseClickEnabled,
@@ -81,10 +81,10 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '保存失败');
+        setError(result.error || "保存失败");
       }
-    } catch (err) {
-      setError('保存配置时出错');
+    } catch (_err) {
+      setError("保存配置时出错");
     } finally {
       setSaving(false);
     }
@@ -97,17 +97,17 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.resetConfig('interaction');
+      const result = await window.electron.collector.resetConfig("interaction");
       if (result.success) {
         await loadConfig();
         setSuccess(true);
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '重置失败');
+        setError(result.error || "重置失败");
       }
-    } catch (err) {
-      setError('重置配置时出错');
+    } catch (_err) {
+      setError("重置配置时出错");
     } finally {
       setSaving(false);
     }
@@ -214,15 +214,19 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
 
             {mouseMoveEnabled && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label
+                  htmlFor="interaction-mouse-move-interval"
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
                   鼠标移动最小间隔（毫秒）
                 </label>
                 <input
+                  id="interaction-mouse-move-interval"
                   type="number"
                   min="50"
                   max="5000"
                   value={mouseMoveMinIntervalMs}
-                  onChange={(e) => setMouseMoveMinIntervalMs(parseInt(e.target.value) || 250)}
+                  onChange={(e) => setMouseMoveMinIntervalMs(parseInt(e.target.value, 10) || 250)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <p className="mt-1 text-sm text-gray-500">范围：50 - 5000 毫秒，默认 250 毫秒</p>
@@ -230,10 +234,14 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label
+                htmlFor="interaction-flush-interval"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
                 刷新间隔（秒）
               </label>
               <input
+                id="interaction-flush-interval"
                 type="number"
                 min="0.1"
                 max="60.0"
@@ -246,15 +254,19 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label
+                htmlFor="interaction-max-batch-size"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
                 最大批处理大小
               </label>
               <input
+                id="interaction-max-batch-size"
                 type="number"
                 min="10"
                 max="1000"
                 value={maxBatchSize}
-                onChange={(e) => setMaxBatchSize(parseInt(e.target.value) || 200)}
+                onChange={(e) => setMaxBatchSize(parseInt(e.target.value, 10) || 200)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <p className="mt-1 text-sm text-gray-500">范围：10 - 1000，默认 200</p>
@@ -277,13 +289,15 @@ export function InteractionSettings({ onConfigChange }: InteractionSettingsProps
 
       <div className="flex space-x-3">
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving}
           className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? '保存中...' : '保存'}
+          {saving ? "保存中..." : "保存"}
         </button>
         <button
+          type="button"
           onClick={handleReset}
           disabled={saving}
           className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"

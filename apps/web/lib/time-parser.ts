@@ -3,6 +3,9 @@ import type { TimeParseResult, TimeRange } from "@/types/activity";
 const DATE_RE = /(?:(20\d{2})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?/;
 const DAY_RE = /(?<!\d)(\d{1,2})[号日]/;
 const RECENT_DAYS_RE = /最近\s*(\d+|[一二两三四五六七八九十两〇零]+)?\s*[天日]/;
+const RECENT_WEEKS_RE =
+  /最近\s*(\d+|[一二两三四五六七八九十两〇零]+)?\s*(?:个)?\s*(?:周|星期|礼拜)/;
+const RECENT_MONTHS_RE = /最近\s*(\d+|[一二两三四五六七八九十两〇零]+)?\s*(?:个)?\s*月/;
 const DATE_RANGE_RE =
   /(?:(20\d{2})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?\s*[到至~-]\s*(?:(20\d{2})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?/;
 
@@ -97,6 +100,18 @@ function parseRecentDaysValue(value: string | undefined, defaultRecentDays: numb
   return parseChineseInteger(value) ?? defaultRecentDays;
 }
 
+function startOfDay(date: Date): Date {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
+function endOfDay(date: Date): Date {
+  const copy = new Date(date);
+  copy.setHours(23, 59, 59, 999);
+  return copy;
+}
+
 export function parseTimeRange(text: string, now?: Date, defaultRecentDays = 7): TimeParseResult {
   const current = now || new Date();
   const normalized = text.trim();
@@ -132,6 +147,41 @@ export function parseTimeRange(text: string, now?: Date, defaultRecentDays = 7):
         start: new Date(startDay.setHours(0, 0, 0, 0)),
         end: new Date(current.setHours(23, 59, 59, 999)),
         label: `最近${days}天`,
+      },
+      explicit: true,
+    };
+  }
+
+  // 最近 N 周
+  const recentWeeksMatch = normalized.match(RECENT_WEEKS_RE);
+  if (recentWeeksMatch) {
+    const weeks = Math.max(1, Math.min(parseRecentDaysValue(recentWeeksMatch[1], 1), 12));
+    const startDay = new Date(current);
+    startDay.setDate(startDay.getDate() - weeks * 7 + 1);
+
+    return {
+      timeRange: {
+        start: startOfDay(startDay),
+        end: endOfDay(current),
+        label: `最近${weeks}周`,
+      },
+      explicit: true,
+    };
+  }
+
+  // 最近 N 个月
+  const recentMonthsMatch = normalized.match(RECENT_MONTHS_RE);
+  if (recentMonthsMatch) {
+    const months = Math.max(1, Math.min(parseRecentDaysValue(recentMonthsMatch[1], 1), 12));
+    const startDay = new Date(current);
+    startDay.setMonth(startDay.getMonth() - months);
+    startDay.setDate(startDay.getDate() + 1);
+
+    return {
+      timeRange: {
+        start: startOfDay(startDay),
+        end: endOfDay(current),
+        label: `最近${months}个月`,
       },
       explicit: true,
     };

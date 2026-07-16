@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { X, ZoomIn, ZoomOut } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ScreenshotPreviewProps {
   src: string;
@@ -13,20 +13,32 @@ interface ScreenshotPreviewProps {
   className?: string;
 }
 
-export function ScreenshotPreview({ src, alt = "截图", isOpen, onClose, className }: ScreenshotPreviewProps) {
+export function ScreenshotPreview({
+  src,
+  alt = "截图",
+  isOpen,
+  onClose,
+  className,
+}: ScreenshotPreviewProps) {
   const [zoom, setZoom] = useState(1);
 
   if (!isOpen) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={alt}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-      onClick={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
     >
-      <div
-        className={cn("relative max-w-[90vw] max-h-[90vh]", className)}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className={cn("relative max-w-[90vw] max-h-[90vh]", className)}>
         <div className="absolute top-2 right-2 flex gap-2 z-10">
           <Button
             variant="secondary"

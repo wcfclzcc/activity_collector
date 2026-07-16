@@ -114,12 +114,17 @@ const MessageItem = React.memo(function MessageItem({ message }: { message: Mess
           rehypePlugins={[rehypeRaw]}
           components={{
             img: ({ node, ...props }) => (
-              <img
-                {...props}
-                className="max-w-[200px] rounded-lg cursor-pointer hover:ring-2 hover:ring-primary transition-all"
+              <button
+                type="button"
+                className="block rounded-lg hover:ring-2 hover:ring-primary"
                 onClick={() => props.src && setPreviewSrc(props.src)}
-                style={{ cursor: "pointer" }}
-              />
+              >
+                <img
+                  {...props}
+                  alt={props.alt || "对话截图"}
+                  className="max-w-[200px] rounded-lg transition-all"
+                />
+              </button>
             ),
           }}
         >

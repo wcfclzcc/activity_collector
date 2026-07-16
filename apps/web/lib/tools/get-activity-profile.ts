@@ -1,8 +1,5 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
-import {
-  LOCAL_TIME_ZONE,
-  maybeFormatLocalDateTime,
-} from "@/lib/time-format";
+import { LOCAL_TIME_ZONE, maybeFormatLocalDateTime } from "@/lib/time-format";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const getActivityProfileSchema: ToolDefinition = {
   name: "get_activity_profile",
@@ -18,7 +15,7 @@ export const getActivityProfileSchema: ToolDefinition = {
 
 export function getActivityProfile(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = String(args.range_id || "");
   const profile = context.profiles.get(rangeId);

@@ -1,5 +1,5 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
 import { ActivityRepository } from "@/lib/repository";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const identifyProjectSchema: ToolDefinition = {
   name: "identifyProject",
@@ -17,7 +17,7 @@ export const identifyProjectSchema: ToolDefinition = {
 
 export function identifyProject(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = args.range_id ? String(args.range_id) : null;
   const hints = Array.isArray(args.hints) ? args.hints.map(String) : [];
@@ -55,11 +55,7 @@ function inferProject(processName: string, windowTitle: string, hints: string[])
     }
   }
 
-  const patterns = [
-    /(?:项目|工程|repo)[：:]\s*(\S+)/i,
-    /[-–—]\s*(\S+)\s*[-–—]/,
-    /\\(\w+)\\/,
-  ];
+  const patterns = [/(?:项目|工程|repo)[：:]\s*(\S+)/i, /[-–—]\s*(\S+)\s*[-–—]/, /\\(\w+)\\/];
 
   for (const pattern of patterns) {
     const match = windowTitle.match(pattern);

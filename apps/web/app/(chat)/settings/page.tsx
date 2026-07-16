@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useElectron } from '@/components/electron-provider';
-import { CollectorSettings } from '@/components/settings/CollectorSettings';
-import { CaptureSettings } from '@/components/settings/CaptureSettings';
-import { UiaSettings } from '@/components/settings/UiaSettings';
-import { InteractionSettings } from '@/components/settings/InteractionSettings';
-import { FilterSettings } from '@/components/settings/FilterSettings';
-import { PathSettings } from '@/components/settings/PathSettings';
-import { LlmSettings } from '@/components/settings/LlmSettings';
+import { useEffect, useState } from "react";
+import { AppShell } from "@/components/app-shell";
+import { useElectron } from "@/components/electron-provider";
+import { CaptureSettings } from "@/components/settings/CaptureSettings";
+import { CollectorSettings } from "@/components/settings/CollectorSettings";
+import { FilterSettings } from "@/components/settings/FilterSettings";
+import { InteractionSettings } from "@/components/settings/InteractionSettings";
+import { LlmSettings } from "@/components/settings/LlmSettings";
+import { PathSettings } from "@/components/settings/PathSettings";
+import { UiaSettings } from "@/components/settings/UiaSettings";
 
 interface AccordionItemProps {
   title: string;
@@ -27,7 +28,8 @@ function AccordionItem({ title, isOpen, onToggle, children }: AccordionItemProps
       >
         <span className="font-medium text-gray-900">{title}</span>
         <svg
-          className={`w-5 h-5 text-gray-500 transform transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+          className={`w-5 h-5 text-gray-500 transform transition-transform ${isOpen ? "rotate-180" : ""}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -43,17 +45,19 @@ function AccordionItem({ title, isOpen, onToggle, children }: AccordionItemProps
 export default function SettingsPage() {
   const { isElectron, collectorState, isReady } = useElectron();
   const [autoLaunch, setAutoLaunch] = useState(false);
-  const [version, setVersion] = useState('');
-  const [updateInfo, setUpdateInfo] = useState<{ version: string; downloadUrl: string } | null>(null);
+  const [version, setVersion] = useState("");
+  const [updateInfo, setUpdateInfo] = useState<{ version: string; downloadUrl: string } | null>(
+    null,
+  );
   const [checking, setChecking] = useState(false);
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set(['collector', 'capture']));
+  const [openSections, setOpenSections] = useState<Set<string>>(new Set(["collector", "capture"]));
 
   // 从 URL 或 sessionStorage 获取 token
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token') || sessionStorage.getItem('auth_token');
+    const token = params.get("token") || sessionStorage.getItem("auth_token");
     if (token) {
-      sessionStorage.setItem('auth_token', token);
+      sessionStorage.setItem("auth_token", token);
     }
   }, []);
 
@@ -84,7 +88,7 @@ export default function SettingsPage() {
 
   const handleToggleCollector = async () => {
     if (!isElectron || !window.electron) return;
-    if (collectorState?.status === 'running') {
+    if (collectorState?.status === "running") {
       await window.electron.collector.stop();
     } else {
       await window.electron.collector.start();
@@ -103,182 +107,175 @@ export default function SettingsPage() {
   };
 
   const handleConfigChange = () => {
-    console.log('Config updated');
+    console.log("Config updated");
   };
 
   // Show loading state until hydrated
   if (!isReady) {
     return (
-      <div className="p-8 max-w-4xl mx-auto">
-        <h1 className="text-2xl font-bold mb-4">设置</h1>
+      <AppShell title="设置">
         <p className="text-gray-500">加载中...</p>
-      </div>
+      </AppShell>
     );
   }
 
   if (!isElectron) {
     return (
-      <div className="p-8 max-w-4xl mx-auto">
-        <h1 className="text-2xl font-bold mb-4">设置</h1>
+      <AppShell title="设置">
         <p className="text-gray-500">设置页面仅在桌面应用中可用。</p>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-8">
-      <div className="flex items-center gap-4">
-        <a
-          href="/"
-          className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors"
-        >
-          ← 返回
-        </a>
-        <h1 className="text-2xl font-bold">设置</h1>
-      </div>
-
-      {/* Collector Status */}
-      <section className="border rounded-lg p-4">
-        <h2 className="text-lg font-semibold mb-3">采集器状态</h2>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div
-              className={`w-3 h-3 rounded-full ${
-                collectorState?.status === 'running'
-                  ? 'bg-green-500'
-                  : collectorState?.status === 'paused'
-                  ? 'bg-yellow-500'
-                  : 'bg-red-500'
-              }`}
-            />
-            <span className="capitalize">{collectorState?.status ?? 'unknown'}</span>
-          </div>
-          <button
-            onClick={handleToggleCollector}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
-          >
-            {collectorState?.status === 'running' ? '暂停' : '启动'}
-          </button>
-        </div>
-        {collectorState?.lastError && (
-          <p className="text-red-500 text-sm mt-2">{collectorState.lastError}</p>
-        )}
-      </section>
-
-      {/* Auto Launch */}
-      <section className="border rounded-lg p-4">
-        <h2 className="text-lg font-semibold mb-3">开机自启</h2>
-        <div className="flex items-center justify-between">
-          <span>开机时自动启动应用</span>
-          <button
-            onClick={handleToggleAutoLaunch}
-            className={`px-4 py-2 rounded ${
-              autoLaunch
-                ? 'bg-green-500 text-white hover:bg-green-600'
-                : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
-            }`}
-          >
-            {autoLaunch ? '已启用' : '已禁用'}
-          </button>
-        </div>
-      </section>
-
-      {/* Collector Configuration */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold">采集器配置</h2>
-
-        <AccordionItem
-          title="基础采集设置"
-          isOpen={openSections.has('collector')}
-          onToggle={() => toggleSection('collector')}
-        >
-          <CollectorSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-
-        <AccordionItem
-          title="截图设置"
-          isOpen={openSections.has('capture')}
-          onToggle={() => toggleSection('capture')}
-        >
-          <CaptureSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-
-        <AccordionItem
-          title="UIA 自动化设置"
-          isOpen={openSections.has('uia')}
-          onToggle={() => toggleSection('uia')}
-        >
-          <UiaSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-
-        <AccordionItem
-          title="交互事件追踪"
-          isOpen={openSections.has('interaction')}
-          onToggle={() => toggleSection('interaction')}
-        >
-          <InteractionSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-
-        <AccordionItem
-          title="进程过滤列表"
-          isOpen={openSections.has('filter')}
-          onToggle={() => toggleSection('filter')}
-        >
-          <FilterSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-
-        <AccordionItem
-          title="存储路径"
-          isOpen={openSections.has('path')}
-          onToggle={() => toggleSection('path')}
-        >
-          <PathSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-
-        <AccordionItem
-          title="LLM 分析参数"
-          isOpen={openSections.has('llm')}
-          onToggle={() => toggleSection('llm')}
-        >
-          <LlmSettings onConfigChange={handleConfigChange} />
-        </AccordionItem>
-      </div>
-
-      {/* Update */}
-      <section className="border rounded-lg p-4">
-        <h2 className="text-lg font-semibold mb-3">版本更新</h2>
-        <div className="flex items-center justify-between">
-          <span>当前版本: {version}</span>
-          <button
-            onClick={handleCheckUpdate}
-            disabled={checking}
-            className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
-          >
-            {checking ? '检查中...' : '检查更新'}
-          </button>
-        </div>
-        {updateInfo && (
-          <div className="mt-3 p-3 bg-blue-50 rounded">
-            <p>新版本 {updateInfo.version} 已可用</p>
-            <a
-              href={updateInfo.downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-500 underline"
+    <AppShell title="设置">
+      <div className="space-y-8">
+        {/* Collector Status */}
+        <section className="border rounded-lg p-4">
+          <h2 className="text-lg font-semibold mb-3">采集器状态</h2>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div
+                className={`w-3 h-3 rounded-full ${
+                  collectorState?.status === "running"
+                    ? "bg-green-500"
+                    : collectorState?.status === "paused"
+                      ? "bg-yellow-500"
+                      : "bg-red-500"
+                }`}
+              />
+              <span className="capitalize">{collectorState?.status ?? "unknown"}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleCollector}
+              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
             >
-              前往下载
-            </a>
+              {collectorState?.status === "running" ? "暂停" : "启动"}
+            </button>
           </div>
-        )}
-      </section>
+          {collectorState?.lastError && (
+            <p className="text-red-500 text-sm mt-2">{collectorState.lastError}</p>
+          )}
+        </section>
 
-      {/* Logs */}
-      <section className="border rounded-lg p-4">
-        <h2 className="text-lg font-semibold mb-3">日志</h2>
-        <a href="/logs" className="text-blue-500 underline">
-          查看运行日志
-        </a>
-      </section>
-    </div>
+        {/* Auto Launch */}
+        <section className="border rounded-lg p-4">
+          <h2 className="text-lg font-semibold mb-3">开机自启</h2>
+          <div className="flex items-center justify-between">
+            <span>开机时自动启动应用</span>
+            <button
+              type="button"
+              onClick={handleToggleAutoLaunch}
+              className={`px-4 py-2 rounded ${
+                autoLaunch
+                  ? "bg-green-500 text-white hover:bg-green-600"
+                  : "bg-gray-300 text-gray-700 hover:bg-gray-400"
+              }`}
+            >
+              {autoLaunch ? "已启用" : "已禁用"}
+            </button>
+          </div>
+        </section>
+
+        {/* Collector Configuration */}
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold">采集器配置</h2>
+
+          <AccordionItem
+            title="基础采集设置"
+            isOpen={openSections.has("collector")}
+            onToggle={() => toggleSection("collector")}
+          >
+            <CollectorSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+
+          <AccordionItem
+            title="截图设置"
+            isOpen={openSections.has("capture")}
+            onToggle={() => toggleSection("capture")}
+          >
+            <CaptureSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+
+          <AccordionItem
+            title="UIA 自动化设置"
+            isOpen={openSections.has("uia")}
+            onToggle={() => toggleSection("uia")}
+          >
+            <UiaSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+
+          <AccordionItem
+            title="交互事件追踪"
+            isOpen={openSections.has("interaction")}
+            onToggle={() => toggleSection("interaction")}
+          >
+            <InteractionSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+
+          <AccordionItem
+            title="进程过滤列表"
+            isOpen={openSections.has("filter")}
+            onToggle={() => toggleSection("filter")}
+          >
+            <FilterSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+
+          <AccordionItem
+            title="存储路径"
+            isOpen={openSections.has("path")}
+            onToggle={() => toggleSection("path")}
+          >
+            <PathSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+
+          <AccordionItem
+            title="LLM 分析参数"
+            isOpen={openSections.has("llm")}
+            onToggle={() => toggleSection("llm")}
+          >
+            <LlmSettings onConfigChange={handleConfigChange} />
+          </AccordionItem>
+        </div>
+
+        {/* Update */}
+        <section className="border rounded-lg p-4">
+          <h2 className="text-lg font-semibold mb-3">版本更新</h2>
+          <div className="flex items-center justify-between">
+            <span>当前版本: {version}</span>
+            <button
+              type="button"
+              onClick={handleCheckUpdate}
+              disabled={checking}
+              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+            >
+              {checking ? "检查中..." : "检查更新"}
+            </button>
+          </div>
+          {updateInfo && (
+            <div className="mt-3 p-3 bg-blue-50 rounded">
+              <p>新版本 {updateInfo.version} 已可用</p>
+              <a
+                href={updateInfo.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-500 underline"
+              >
+                前往下载
+              </a>
+            </div>
+          )}
+        </section>
+
+        {/* Logs */}
+        <section className="border rounded-lg p-4">
+          <h2 className="text-lg font-semibold mb-3">日志</h2>
+          <a href="/logs" className="text-blue-500 underline">
+            查看运行日志
+          </a>
+        </section>
+      </div>
+    </AppShell>
   );
 }

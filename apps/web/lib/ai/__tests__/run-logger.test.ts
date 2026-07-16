@@ -29,7 +29,10 @@ describe("agent run logger", () => {
     logger.error("agent:error", new Error("boom"), { stage: "synthesizer" });
 
     const content = fs.readFileSync(logger.logPath, "utf-8");
-    const lines = content.trim().split("\n").map((line) => JSON.parse(line));
+    const lines = content
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
 
     expect(logger.logPath).toContain(path.join(tempRoot, "logs", "agent-runs"));
     expect(lines).toHaveLength(2);

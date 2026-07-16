@@ -203,6 +203,41 @@ describe("MemoryEngine", () => {
     expect(context.projects[0].updates[0].evidenceRefs.length).toBeGreaterThan(0);
   });
 
+  it("uses manual project annotations in project context", async () => {
+    const db = createDb();
+    seedActivity(db);
+    vi.mocked(generateText).mockResolvedValueOnce(llmDailyMemory() as never);
+    const engine = new MemoryEngine({ db });
+
+    await engine.buildDailyMemory("2026-07-04");
+    const project = engine.getProjectContext("homework-parent").projects[0];
+    db.prepare(
+      `
+      INSERT INTO project_annotations (
+        project_id, display_name, status, summary, aliases_json, correction_note, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `,
+    ).run(
+      project.id,
+      "Parent Homework",
+      "blocked",
+      "用户确认该项目被接口联调阻塞。",
+      JSON.stringify(["parent-miniapp"]),
+      "项目名称和状态由用户纠正。",
+      "2026-07-05T12:00:00",
+    );
+
+    const context = engine.getProjectContext("Parent Homework");
+
+    expect(context.matched).toBe(true);
+    expect(context.projects[0].name).toBe("Parent Homework");
+    expect(context.projects[0].aliases).toContain("parent-miniapp");
+    expect(context.projects[0].memory).toMatchObject({
+      status: "blocked",
+      summary: "用户确认该项目被接口联调阻塞。",
+    });
+  });
+
   it("updates task status from daily memory", async () => {
     const db = createDb();
     seedActivity(db);

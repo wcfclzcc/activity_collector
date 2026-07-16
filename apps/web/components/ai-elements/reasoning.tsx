@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Shimmer } from "./shimmer";
 
@@ -18,6 +18,7 @@ export function Reasoning({ content, isStreaming, duration, className }: Reasoni
   return (
     <div className={cn("not-prose", className)}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center gap-2 text-muted-foreground text-sm hover:text-foreground transition-colors"
       >

@@ -15,6 +15,7 @@
     "typecheck": "npm --prefix apps/desktop exec tsc -- --project apps/desktop/tsconfig.json && npm --prefix apps/web exec tsc -- --project apps/web/tsconfig.json --noEmit",
     "check": "npm --prefix apps/web run check",
     "check:web": "npm --prefix apps/web run check",
+    "fix": "npm --prefix apps/web run fix",
     "doctor": "node scripts/doctor.mjs",
     "clean": "node scripts/clean.mjs",
     "clean:all": "node scripts/clean.mjs --deps --legacy",

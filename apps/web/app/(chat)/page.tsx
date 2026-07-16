@@ -4,28 +4,10 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { Menu, Plus, Settings, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { AppNavLinks } from "@/components/app-shell";
+import { convertUiMessages } from "@/components/chat/convert-ui-messages";
 import { Messages } from "@/components/chat/messages";
 import { SidebarHistory } from "@/components/chat/sidebar-history";
-
-interface Message {
-  id: string;
-  role: "user" | "assistant" | "tool";
-  type:
-    | "thinking"
-    | "planning"
-    | "plan"
-    | "plan_step"
-    | "tool_call"
-    | "tool_result"
-    | "synthesis"
-    | "verification"
-    | "answer";
-  content: string;
-  toolName?: string;
-  toolInput?: Record<string, unknown>;
-  toolOutput?: Record<string, unknown>;
-  isStreaming?: boolean;
-}
 
 export default function ChatPage() {
   const [input, setInput] = useState("");
@@ -51,59 +33,7 @@ export default function ChatPage() {
   });
 
   // 使用 useMemo 缓存转换后的消息，避免每次渲染都重新计算
-  const convertedMessages: Message[] = useMemo(() => {
-    const result: Message[] = [];
-
-    for (const m of messages) {
-      if (m.role === "user") {
-        const textParts = m.parts?.filter((p: any) => p.type === "text") || [];
-        result.push({
-          id: m.id,
-          role: "user",
-          type: "thinking",
-          content: textParts.map((p: any) => p.text).join(""),
-        });
-      } else if (m.role === "assistant") {
-        const parts = m.parts || [];
-
-        for (const part of parts) {
-          const partType = (part as any).type;
-          const partAny = part as any;
-
-          if (partType === "step-start") continue;
-
-          if (partType.startsWith("tool-")) {
-            const toolName = partType.replace("tool-", "");
-            const isRunning = partAny.state === "running";
-            const hasOutput = partAny.state === "output-available" && partAny.output;
-
-            result.push({
-              id: partAny.toolCallId || `${m.id}-${toolName}`,
-              role: "assistant",
-              type: "tool_call",
-              content: `调用工具: ${toolName}`,
-              toolName: toolName,
-              toolInput: partAny.input,
-              toolOutput: hasOutput ? partAny.output : undefined,
-              isStreaming: isRunning,
-            });
-          } else if (partType === "text") {
-            const text = partAny.text || "";
-            if (text.trim()) {
-              result.push({
-                id: `${m.id}-text`,
-                role: "assistant",
-                type: "answer",
-                content: text,
-              });
-            }
-          }
-        }
-      }
-    }
-
-    return result;
-  }, [messages]);
+  const convertedMessages = useMemo(() => convertUiMessages(messages), [messages]);
 
   const isLoading = status === "streaming" || status === "submitted";
 
@@ -129,12 +59,19 @@ export default function ChatPage() {
         <div className="flex flex-col h-full w-64">
           <div className="flex items-center justify-between p-3 border-b">
             <span className="text-sm font-medium">历史记录</span>
-            <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-muted rounded">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="p-1 hover:bg-muted rounded"
+            >
               <X className="size-4" />
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
             <SidebarHistory />
+          </div>
+          <div className="border-t p-3">
+            <AppNavLinks />
           </div>
           <div className="border-t p-3">
             <a
@@ -152,6 +89,7 @@ export default function ChatPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="border-b px-4 py-2.5 flex items-center gap-3 bg-background">
           <button
+            type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-1.5 hover:bg-muted rounded-md"
           >
@@ -161,6 +99,7 @@ export default function ChatPage() {
             <h1 className="text-base font-semibold truncate">Activity Intelligence</h1>
           </div>
           <button
+            type="button"
             onClick={handleNewChat}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
           >

@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useElectron } from '@/components/electron-provider';
+import { useCallback, useEffect, useState } from "react";
+import { useElectron } from "@/components/electron-provider";
 
 interface CollectorSettingsProps {
   onConfigChange?: () => void;
@@ -15,27 +15,27 @@ export function CollectorSettings({ onConfigChange }: CollectorSettingsProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    if (isElectron && window.electron) {
-      loadConfig();
-    } else {
-      setLoading(false);
-    }
-  }, [isElectron]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
       const result = await window.electron!.collector.getConfig();
       if (result.success && result.data) {
         setPollInterval(result.data.poll_interval);
       }
-    } catch (err) {
-      setError('加载配置失败');
+    } catch (_err) {
+      setError("加载配置失败");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isElectron && window.electron) {
+      loadConfig();
+    } else {
+      setLoading(false);
+    }
+  }, [isElectron, loadConfig]);
 
   const handleSave = async () => {
     if (!isElectron || !window.electron) return;
@@ -44,7 +44,7 @@ export function CollectorSettings({ onConfigChange }: CollectorSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.updateConfig('', {
+      const result = await window.electron.collector.updateConfig("", {
         poll_interval: pollInterval,
       });
 
@@ -53,10 +53,10 @@ export function CollectorSettings({ onConfigChange }: CollectorSettingsProps) {
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '保存失败');
+        setError(result.error || "保存失败");
       }
-    } catch (err) {
-      setError('保存配置时出错');
+    } catch (_err) {
+      setError("保存配置时出错");
     } finally {
       setSaving(false);
     }
@@ -69,17 +69,17 @@ export function CollectorSettings({ onConfigChange }: CollectorSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.resetConfig('');
+      const result = await window.electron.collector.resetConfig("");
       if (result.success) {
         await loadConfig();
         setSuccess(true);
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '重置失败');
+        setError(result.error || "重置失败");
       }
-    } catch (err) {
-      setError('重置配置时出错');
+    } catch (_err) {
+      setError("重置配置时出错");
     } finally {
       setSaving(false);
     }
@@ -95,10 +95,14 @@ export function CollectorSettings({ onConfigChange }: CollectorSettingsProps) {
 
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="collector-poll-interval"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             轮询间隔（秒）
           </label>
           <input
+            id="collector-poll-interval"
             type="number"
             min="0.1"
             max="5.0"
@@ -125,13 +129,15 @@ export function CollectorSettings({ onConfigChange }: CollectorSettingsProps) {
 
       <div className="flex space-x-3">
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving}
           className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? '保存中...' : '保存'}
+          {saving ? "保存中..." : "保存"}
         </button>
         <button
+          type="button"
           onClick={handleReset}
           disabled={saving}
           className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"

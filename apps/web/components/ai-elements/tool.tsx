@@ -1,9 +1,9 @@
 "use client";
 
+import { CheckCircle, ChevronDown, Clock, Wrench, XCircle } from "lucide-react";
 import { useState } from "react";
-import { ChevronDown, Wrench, CheckCircle, Clock, XCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { CodeBlock } from "./code-block";
 
 interface ToolCallProps {
@@ -33,6 +33,7 @@ export function ToolCall({ toolName, state, input, output, errorText, className 
   return (
     <div className={cn("group not-prose mb-4 w-full rounded-md border", className)}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center justify-between gap-4 p-3"
       >
@@ -47,7 +48,7 @@ export function ToolCall({ toolName, state, input, output, errorText, className 
         <ChevronDown
           className={cn(
             "size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180",
-            isOpen && "rotate-180"
+            isOpen && "rotate-180",
           )}
         />
       </button>
@@ -73,13 +74,11 @@ export function ToolCall({ toolName, state, input, output, errorText, className 
               <div
                 className={cn(
                   "overflow-x-auto rounded-md text-xs",
-                  errorText && "bg-destructive/10 text-destructive"
+                  errorText && "bg-destructive/10 text-destructive",
                 )}
               >
                 {errorText && <div className="p-2">{errorText}</div>}
-                {output && (
-                  <CodeBlock code={JSON.stringify(output, null, 2)} language="json" />
-                )}
+                {output && <CodeBlock code={JSON.stringify(output, null, 2)} language="json" />}
               </div>
             </div>
           )}

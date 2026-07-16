@@ -7,11 +7,7 @@ export const metadata: Metadata = {
   description: "个人电脑工作记忆系统 - AI 助手",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <body className="antialiased">

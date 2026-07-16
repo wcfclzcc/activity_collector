@@ -1,6 +1,6 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
 import { ActivityRepository } from "@/lib/repository";
-import { LOCAL_TIME_ZONE, formatLocalDateTime, formatLocalRange } from "@/lib/time-format";
+import { formatLocalDateTime, formatLocalRange, LOCAL_TIME_ZONE } from "@/lib/time-format";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const getTimelineSchema: ToolDefinition = {
   name: "get_timeline",
@@ -19,7 +19,7 @@ export const getTimelineSchema: ToolDefinition = {
 
 export function getTimeline(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = String(args.range_id || "");
   const limit = Math.min(Math.max(Number(args.limit) || 80, 1), 200);

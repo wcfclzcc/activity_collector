@@ -92,6 +92,11 @@ interface ProjectRow {
   memory_summary: string | null;
   memory_status: string | null;
   last_update_date: string | null;
+  annotation_display_name: string | null;
+  annotation_status: string | null;
+  annotation_summary: string | null;
+  annotation_aliases_json: string | null;
+  annotation_updated_at: string | null;
 }
 
 interface ProjectUpdateRow {
@@ -207,16 +212,24 @@ export class MemoryEngine {
           group_concat(a.alias, '|||') as aliases,
           pm.summary as memory_summary,
           pm.status as memory_status,
-          pm.last_update_date
+          pm.last_update_date,
+          pa.display_name as annotation_display_name,
+          pa.status as annotation_status,
+          pa.summary as annotation_summary,
+          pa.aliases_json as annotation_aliases_json,
+          pa.updated_at as annotation_updated_at
         FROM projects p
         LEFT JOIN entity_aliases a
           ON a.entity_type = 'project'
           AND a.entity_id = p.id
           AND a.classification_status != 'rejected'
         LEFT JOIN project_memory pm ON pm.project_id = p.id
+        LEFT JOIN project_annotations pa ON pa.project_id = p.id
         WHERE p.classification_status != 'rejected'
           AND (
             p.name LIKE @query
+            OR pa.display_name LIKE @query
+            OR pa.aliases_json LIKE @query
             OR EXISTS (
               SELECT 1
               FROM entity_aliases aa
@@ -235,16 +248,27 @@ export class MemoryEngine {
 
     const projects = rows.map((row) => {
       const updates = this.getProjectUpdates(row.id, range);
+      const annotationAliases = row.annotation_aliases_json
+        ? parseJsonArray(row.annotation_aliases_json)
+        : [];
+      const memorySummary = row.annotation_summary ?? row.memory_summary;
+      const memoryStatus = row.annotation_status ?? row.memory_status;
+      const memoryDate = row.last_update_date ?? row.annotation_updated_at?.slice(0, 10) ?? null;
       return {
         id: row.id,
-        name: row.name,
-        aliases: row.aliases ? row.aliases.split("|||").filter(Boolean) : [],
+        name: row.annotation_display_name ?? row.name,
+        aliases: Array.from(
+          new Set([
+            ...(row.aliases ? row.aliases.split("|||").filter(Boolean) : []),
+            ...annotationAliases,
+          ]),
+        ),
         memory:
-          row.memory_summary && row.memory_status && row.last_update_date
+          memorySummary && memoryStatus && memoryDate
             ? {
-                summary: row.memory_summary,
-                status: row.memory_status,
-                lastUpdateDate: row.last_update_date,
+                summary: memorySummary,
+                status: memoryStatus,
+                lastUpdateDate: memoryDate,
               }
             : null,
         updates,

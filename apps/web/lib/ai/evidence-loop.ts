@@ -11,7 +11,8 @@ import { type AgentRunLogger, logStage } from "./run-logger";
 
 const MAX_EVIDENCE_ROUNDS = 3;
 const MAX_TOOL_CALLS_PER_ROUND = 4;
-const EXPLICIT_RECENT_DURATION_RE = /最近\s*(\d+|[一二两三四五六七八九十两〇零]+)\s*[天日]/;
+const EXPLICIT_RECENT_DURATION_RE =
+  /最近\s*(\d+|[一二两三四五六七八九十两〇零]+)\s*(?:[天日]|(?:个)?(?:周|星期|礼拜)|(?:个)?月)/;
 
 const analysisIntentSchema = z.enum([
   "quick_app_usage",
@@ -149,7 +150,15 @@ export async function runEvidenceLoop(input: {
     return clarificationResult(input.question, understanding, question);
   }
 
-  if (!understanding.activityQuestion) {
+  if (needsRelativeRangeClarification(understanding)) {
+    return clarificationResult(input.question, understanding, relativeRangeClarification());
+  }
+
+  if (needsIntentClarification(understanding)) {
+    return clarificationResult(input.question, understanding, intentClarification());
+  }
+
+  if (!understanding.activityQuestion && understanding.intent !== "memory_correction") {
     const draft = await synthesizeEvidenceAnswer({
       ...input,
       understanding,
@@ -347,11 +356,6 @@ function validateUnderstanding(understanding: QuestionUnderstanding) {
       "question understanding is inconsistent: activityQuestion with non_activity_chat",
     );
   }
-  if (!understanding.activityQuestion && understanding.intent !== "non_activity_chat") {
-    throw new Error(
-      "question understanding is inconsistent: non-activity question with activity intent",
-    );
-  }
   if (
     understanding.activityQuestion &&
     understanding.intent !== "memory_correction" &&
@@ -369,12 +373,38 @@ function validateUnderstanding(understanding: QuestionUnderstanding) {
     understanding.timeRange.defaultRecentDays === undefined &&
     !hasExplicitRecentDuration(understanding.timeRange.query)
   ) {
-    throw new Error("relative time range requires explicit defaultRecentDays from LLM");
+    return;
   }
 }
 
 function hasExplicitRecentDuration(query: string | undefined) {
   return typeof query === "string" && EXPLICIT_RECENT_DURATION_RE.test(query);
+}
+
+function needsRelativeRangeClarification(understanding: QuestionUnderstanding) {
+  return (
+    understanding.activityQuestion &&
+    understanding.intent !== "memory_correction" &&
+    understanding.timeRange.status === "relative" &&
+    understanding.timeRange.defaultRecentDays === undefined &&
+    !hasExplicitRecentDuration(understanding.timeRange.query)
+  );
+}
+
+function relativeRangeClarification() {
+  return "你想看哪个时间范围？例如最近7天、最近30天、本周，或一个明确日期范围。";
+}
+
+function needsIntentClarification(understanding: QuestionUnderstanding) {
+  return (
+    !understanding.activityQuestion &&
+    understanding.intent !== "non_activity_chat" &&
+    understanding.intent !== "memory_correction"
+  );
+}
+
+function intentClarification() {
+  return "我理解这不是一个需要查询活动数据的问题。你是想把这段作为项目记忆修正记录，还是想让我基于它重新分析项目进展？";
 }
 
 function buildInitialProbeCalls(understanding: QuestionUnderstanding): EvidenceToolCall[] {

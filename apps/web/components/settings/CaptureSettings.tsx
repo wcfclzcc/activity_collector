@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useElectron } from '@/components/electron-provider';
+import { useCallback, useEffect, useState } from "react";
+import { useElectron } from "@/components/electron-provider";
 
 interface CaptureSettingsProps {
   onConfigChange?: () => void;
@@ -20,15 +20,7 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    if (isElectron && window.electron) {
-      loadConfig();
-    } else {
-      setLoading(false);
-    }
-  }, [isElectron]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
       const result = await window.electron!.collector.getConfig();
@@ -40,12 +32,20 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
         setThumbWidth(result.data.thumb_width);
         setThumbHeight(result.data.thumb_height);
       }
-    } catch (err) {
-      setError('加载配置失败');
+    } catch (_err) {
+      setError("加载配置失败");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isElectron && window.electron) {
+      loadConfig();
+    } else {
+      setLoading(false);
+    }
+  }, [isElectron, loadConfig]);
 
   const handleSave = async () => {
     if (!isElectron || !window.electron) return;
@@ -54,33 +54,33 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const captureResult = await window.electron.collector.updateConfig('capture', {
+      const captureResult = await window.electron.collector.updateConfig("capture", {
         interval_sec: intervalSec,
         jpeg_quality: jpegQuality,
         scale_ratio: scaleRatio,
       });
 
       if (!captureResult.success) {
-        setError(captureResult.error || '保存截图设置失败');
+        setError(captureResult.error || "保存截图设置失败");
         return;
       }
 
-      const thumbResult = await window.electron.collector.updateConfig('', {
+      const thumbResult = await window.electron.collector.updateConfig("", {
         hash_threshold: hashThreshold,
         thumb_width: thumbWidth,
         thumb_height: thumbHeight,
       });
 
       if (!thumbResult.success) {
-        setError(thumbResult.error || '保存缩略图设置失败');
+        setError(thumbResult.error || "保存缩略图设置失败");
         return;
       }
 
       setSuccess(true);
       onConfigChange?.();
       setTimeout(() => setSuccess(false), 2000);
-    } catch (err) {
-      setError('保存配置时出错');
+    } catch (_err) {
+      setError("保存配置时出错");
     } finally {
       setSaving(false);
     }
@@ -93,17 +93,17 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.resetConfig('capture');
+      const result = await window.electron.collector.resetConfig("capture");
       if (result.success) {
         await loadConfig();
         setSuccess(true);
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '重置失败');
+        setError(result.error || "重置失败");
       }
-    } catch (err) {
-      setError('重置配置时出错');
+    } catch (_err) {
+      setError("重置配置时出错");
     } finally {
       setSaving(false);
     }
@@ -119,30 +119,38 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
 
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="capture-interval"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             截图间隔（秒）
           </label>
           <input
+            id="capture-interval"
             type="number"
             min="1"
             max="3600"
             value={intervalSec}
-            onChange={(e) => setIntervalSec(parseInt(e.target.value) || 60)}
+            onChange={(e) => setIntervalSec(parseInt(e.target.value, 10) || 60)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <p className="mt-1 text-sm text-gray-500">范围：1 - 3600 秒，默认 60 秒</p>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="capture-jpeg-quality"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             JPEG 质量
           </label>
           <input
+            id="capture-jpeg-quality"
             type="range"
             min="40"
             max="95"
             value={jpegQuality}
-            onChange={(e) => setJpegQuality(parseInt(e.target.value))}
+            onChange={(e) => setJpegQuality(parseInt(e.target.value, 10))}
             className="w-full"
           />
           <div className="flex justify-between text-sm text-gray-500">
@@ -153,10 +161,14 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="capture-scale-ratio"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             缩放比例
           </label>
           <input
+            id="capture-scale-ratio"
             type="range"
             min="0.7"
             max="1.0"
@@ -173,15 +185,19 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label
+            htmlFor="capture-hash-threshold"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
             哈希阈值
           </label>
           <input
+            id="capture-hash-threshold"
             type="range"
             min="1"
             max="20"
             value={hashThreshold}
-            onChange={(e) => setHashThreshold(parseInt(e.target.value))}
+            onChange={(e) => setHashThreshold(parseInt(e.target.value, 10))}
             className="w-full"
           />
           <div className="flex justify-between text-sm text-gray-500">
@@ -194,28 +210,36 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="capture-thumb-width"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
               缩略图宽度
             </label>
             <input
+              id="capture-thumb-width"
               type="number"
               min="100"
               max="1920"
               value={thumbWidth}
-              onChange={(e) => setThumbWidth(parseInt(e.target.value) || 480)}
+              onChange={(e) => setThumbWidth(parseInt(e.target.value, 10) || 480)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label
+              htmlFor="capture-thumb-height"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
               缩略图高度
             </label>
             <input
+              id="capture-thumb-height"
               type="number"
               min="100"
               max="1080"
               value={thumbHeight}
-              onChange={(e) => setThumbHeight(parseInt(e.target.value) || 270)}
+              onChange={(e) => setThumbHeight(parseInt(e.target.value, 10) || 270)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -236,13 +260,15 @@ export function CaptureSettings({ onConfigChange }: CaptureSettingsProps) {
 
       <div className="flex space-x-3">
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving}
           className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? '保存中...' : '保存'}
+          {saving ? "保存中..." : "保存"}
         </button>
         <button
+          type="button"
           onClick={handleReset}
           disabled={saving}
           className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"

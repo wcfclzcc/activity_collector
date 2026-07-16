@@ -1,8 +1,8 @@
 "use client";
 
 import { AlertCircle, RefreshCw } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ErrorBoundaryProps {
   error: string;
@@ -13,10 +13,7 @@ interface ErrorBoundaryProps {
 export function ErrorBoundary({ error, onRetry, className }: ErrorBoundaryProps) {
   return (
     <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-4 p-8 text-center",
-        className
-      )}
+      className={cn("flex flex-col items-center justify-center gap-4 p-8 text-center", className)}
     >
       <AlertCircle className="size-12 text-destructive" />
       <div className="space-y-2">

@@ -1,6 +1,7 @@
-'use client';
+"use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import type React from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 interface ProcessState {
   name: string;
@@ -31,7 +32,7 @@ export function ElectronProvider({ children }: { children: React.ReactNode }) {
   const [collectorState, setCollectorState] = useState<ProcessState | null>(null);
   const [isReady, setIsReady] = useState(false);
 
-  const isElectron = typeof window !== 'undefined' && !!window.electron;
+  const isElectron = typeof window !== "undefined" && !!window.electron;
 
   useEffect(() => {
     if (!isElectron || !window.electron) {
@@ -52,7 +53,7 @@ export function ElectronProvider({ children }: { children: React.ReactNode }) {
 
     // Listen for status changes
     const unsubscribe = window.electron.on.processStatusChange((state) => {
-      if (state.name === 'collector') {
+      if (state.name === "collector") {
         setCollectorState(state);
       }
     });

@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 
-export function middleware(request: NextRequest) {
+export function middleware(_request: NextRequest) {
   // Middleware 在 Edge Runtime 中运行，无法访问 process.env.AUTH_TOKEN
   // Token 验证已移除，安全性通过以下方式保证：
   // 1. Electron 应用只在本地运行（127.0.0.1）
@@ -12,6 +12,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/api/:path*'],
+  matcher: ["/api/:path*"],
 };
-

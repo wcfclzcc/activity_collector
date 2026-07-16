@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useElectron } from '@/components/electron-provider';
+import { useCallback, useEffect, useState } from "react";
+import { useElectron } from "@/components/electron-provider";
 
 interface UiaSettingsProps {
   onConfigChange?: () => void;
@@ -18,15 +18,7 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  useEffect(() => {
-    if (isElectron && window.electron) {
-      loadConfig();
-    } else {
-      setLoading(false);
-    }
-  }, [isElectron]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
       const result = await window.electron!.collector.getConfig();
@@ -36,12 +28,20 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
         setMaxNodes(result.data.uia.max_nodes);
         setMinContentAreaRatio(result.data.uia.min_content_area_ratio);
       }
-    } catch (err) {
-      setError('加载配置失败');
+    } catch (_err) {
+      setError("加载配置失败");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isElectron && window.electron) {
+      loadConfig();
+    } else {
+      setLoading(false);
+    }
+  }, [isElectron, loadConfig]);
 
   const handleSave = async () => {
     if (!isElectron || !window.electron) return;
@@ -50,7 +50,7 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.updateConfig('uia', {
+      const result = await window.electron.collector.updateConfig("uia", {
         enabled,
         timeout_ms: timeoutMs,
         max_nodes: maxNodes,
@@ -62,10 +62,10 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '保存失败');
+        setError(result.error || "保存失败");
       }
-    } catch (err) {
-      setError('保存配置时出错');
+    } catch (_err) {
+      setError("保存配置时出错");
     } finally {
       setSaving(false);
     }
@@ -78,17 +78,17 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.resetConfig('uia');
+      const result = await window.electron.collector.resetConfig("uia");
       if (result.success) {
         await loadConfig();
         setSuccess(true);
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '重置失败');
+        setError(result.error || "重置失败");
       }
-    } catch (err) {
-      setError('重置配置时出错');
+    } catch (_err) {
+      setError("重置配置时出错");
     } finally {
       setSaving(false);
     }
@@ -119,40 +119,49 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
         {enabled && (
           <>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="uia-timeout" className="block text-sm font-medium text-gray-700 mb-1">
                 超时时间（毫秒）
               </label>
               <input
+                id="uia-timeout"
                 type="number"
                 min="50"
                 max="5000"
                 value={timeoutMs}
-                onChange={(e) => setTimeoutMs(parseInt(e.target.value) || 350)}
+                onChange={(e) => setTimeoutMs(parseInt(e.target.value, 10) || 350)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <p className="mt-1 text-sm text-gray-500">范围：50 - 5000 毫秒，默认 350 毫秒</p>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label
+                htmlFor="uia-max-nodes"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
                 最大节点数
               </label>
               <input
+                id="uia-max-nodes"
                 type="number"
                 min="100"
                 max="5000"
                 value={maxNodes}
-                onChange={(e) => setMaxNodes(parseInt(e.target.value) || 800)}
+                onChange={(e) => setMaxNodes(parseInt(e.target.value, 10) || 800)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <p className="mt-1 text-sm text-gray-500">范围：100 - 5000，默认 800</p>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label
+                htmlFor="uia-min-content-area-ratio"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
                 最小内容区域比例
               </label>
               <input
+                id="uia-min-content-area-ratio"
                 type="range"
                 min="0.1"
                 max="1.0"
@@ -185,13 +194,15 @@ export function UiaSettings({ onConfigChange }: UiaSettingsProps) {
 
       <div className="flex space-x-3">
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving}
           className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? '保存中...' : '保存'}
+          {saving ? "保存中..." : "保存"}
         </button>
         <button
+          type="button"
           onClick={handleReset}
           disabled={saving}
           className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"

@@ -1,6 +1,6 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
 import { ActivityRepository } from "@/lib/repository";
 import { formatLocalDateTime, formatLocalTime } from "@/lib/time-format";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const reconstructWorkSessionSchema: ToolDefinition = {
   name: "reconstructWorkSession",
@@ -19,7 +19,7 @@ export const reconstructWorkSessionSchema: ToolDefinition = {
 
 export function reconstructWorkSession(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = String(args.range_id || "");
   const query = String(args.query || "");
@@ -78,7 +78,7 @@ function buildSession(
     windowTitle: string;
     durationSeconds: number;
   }>,
-  query: string
+  query: string,
 ) {
   return {
     start: formatLocalDateTime(segments[0].start),
@@ -86,7 +86,7 @@ function buildSession(
     problem: query || "未指定主题",
     background: `包含 ${segments.length} 个活动片段`,
     timeline: segments.map(
-      (s) => `${formatLocalTime(s.start)} ${s.processName}: ${s.windowTitle.substring(0, 50)}`
+      (s) => `${formatLocalTime(s.start)} ${s.processName}: ${s.windowTitle.substring(0, 50)}`,
     ),
     key_findings: [],
     solution: "",

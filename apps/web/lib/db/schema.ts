@@ -135,6 +135,19 @@ export const projectMemory = sqliteTable("project_memory", {
   updatedAt: text("updated_at").default("datetime('now')").notNull(),
 });
 
+export const projectAnnotations = sqliteTable("project_annotations", {
+  projectId: text("project_id")
+    .primaryKey()
+    .references(() => projects.id),
+  displayName: text("display_name"),
+  status: text("status"),
+  summary: text("summary"),
+  aliasesJson: text("aliases_json").default("[]").notNull(),
+  correctionNote: text("correction_note").notNull(),
+  createdAt: text("created_at").default("datetime('now')").notNull(),
+  updatedAt: text("updated_at").default("datetime('now')").notNull(),
+});
+
 export const taskMemory = sqliteTable("task_memory", {
   taskId: text("task_id")
     .primaryKey()

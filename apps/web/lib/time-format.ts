@@ -23,4 +23,3 @@ export function formatLocalRange(start: Date, end: Date): string {
 export function maybeFormatLocalDateTime(date: Date | null): string | null {
   return date ? formatLocalDateTime(date) : null;
 }
-

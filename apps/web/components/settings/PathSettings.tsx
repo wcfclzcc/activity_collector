@@ -1,21 +1,21 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useElectron } from '@/components/electron-provider';
+import { useCallback, useEffect, useState } from "react";
+import { useElectron } from "@/components/electron-provider";
 
 interface PathSettingsProps {
   onConfigChange?: () => void;
 }
 
 function joinStoragePath(root: string, ...parts: string[]): string {
-  const separator = root.includes('\\') ? '\\' : '/';
-  const trimmedRoot = root.replace(/[\\/]+$/, '');
+  const separator = root.includes("\\") ? "\\" : "/";
+  const trimmedRoot = root.replace(/[\\/]+$/, "");
   return [trimmedRoot, ...parts].filter(Boolean).join(separator);
 }
 
 export function PathSettings({ onConfigChange }: PathSettingsProps) {
   const { isElectron } = useElectron();
-  const [storageRoot, setStorageRoot] = useState('');
+  const [storageRoot, setStorageRoot] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -23,27 +23,27 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
   const [success, setSuccess] = useState(false);
   const [restartRequired, setRestartRequired] = useState(false);
 
-  useEffect(() => {
-    if (isElectron && window.electron) {
-      loadConfig();
-    } else {
-      setLoading(false);
-    }
-  }, [isElectron]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     try {
       setLoading(true);
       const result = await window.electron!.collector.getConfig();
       if (result.success && result.data) {
         setStorageRoot(result.data.storage_root);
       }
-    } catch (err) {
-      setError('加载配置失败');
+    } catch (_err) {
+      setError("加载配置失败");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isElectron && window.electron) {
+      loadConfig();
+    } else {
+      setLoading(false);
+    }
+  }, [isElectron, loadConfig]);
 
   const handleSelectDirectory = async () => {
     if (!isElectron || !window.electron) return;
@@ -52,14 +52,14 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
       setError(null);
       const result = await window.electron.collector.selectStorageRoot(storageRoot);
       if (!result.success) {
-        setError(result.error || '选择目录失败');
+        setError(result.error || "选择目录失败");
         return;
       }
       if (!result.canceled && result.path) {
         setStorageRoot(result.path);
       }
-    } catch (err) {
-      setError('选择目录时出错');
+    } catch (_err) {
+      setError("选择目录时出错");
     } finally {
       setSelecting(false);
     }
@@ -73,7 +73,7 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
       setSuccess(false);
       setRestartRequired(false);
 
-      const result = await window.electron.collector.updateConfig('path', {
+      const result = await window.electron.collector.updateConfig("path", {
         storage_root: storageRoot,
       });
 
@@ -86,10 +86,10 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '保存失败');
+        setError(result.error || "保存失败");
       }
-    } catch (err) {
-      setError('保存配置时出错');
+    } catch (_err) {
+      setError("保存配置时出错");
     } finally {
       setSaving(false);
     }
@@ -103,7 +103,7 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
       setSuccess(false);
       setRestartRequired(false);
 
-      const result = await window.electron.collector.resetConfig('path');
+      const result = await window.electron.collector.resetConfig("path");
       if (result.success) {
         await loadConfig();
         setSuccess(true);
@@ -111,10 +111,10 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
         onConfigChange?.();
         setTimeout(() => setSuccess(false), 2000);
       } else {
-        setError(result.error || '重置失败');
+        setError(result.error || "重置失败");
       }
-    } catch (err) {
-      setError('重置配置时出错');
+    } catch (_err) {
+      setError("重置配置时出错");
     } finally {
       setSaving(false);
     }
@@ -124,35 +124,38 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
     return <div className="p-4 text-gray-500">加载中...</div>;
   }
 
-  const dbPath = joinStoragePath(storageRoot, 'data', 'activity.sqlite');
-  const captureRoot = joinStoragePath(storageRoot, 'captures');
-  const logPath = joinStoragePath(storageRoot, 'logs', 'collector.log');
+  const dbPath = joinStoragePath(storageRoot, "data", "activity.sqlite");
+  const captureRoot = joinStoragePath(storageRoot, "captures");
+  const logPath = joinStoragePath(storageRoot, "logs", "collector.log");
 
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-medium text-gray-900">存储路径</h3>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="storage-root" className="block text-sm font-medium text-gray-700 mb-1">
           数据目录
         </label>
         <div className="flex gap-2">
           <input
+            id="storage-root"
             type="text"
             value={storageRoot}
             onChange={(e) => setStorageRoot(e.target.value)}
             className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <button
+            type="button"
             onClick={handleSelectDirectory}
             disabled={saving || selecting}
             className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {selecting ? '选择中...' : '选择目录'}
+            {selecting ? "选择中..." : "选择目录"}
           </button>
         </div>
         <p className="mt-1 text-sm text-gray-500">
-          应用会在该目录下自动创建数据库、截图和日志子目录。打包版默认位于 %LOCALAPPDATA%\Activity Intelligence。
+          应用会在该目录下自动创建数据库、截图和日志子目录。打包版默认位于 %LOCALAPPDATA%\Activity
+          Intelligence。
         </p>
       </div>
 
@@ -182,13 +185,15 @@ export function PathSettings({ onConfigChange }: PathSettingsProps) {
 
       <div className="flex space-x-3">
         <button
+          type="button"
           onClick={handleSave}
           disabled={saving || selecting}
           className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {saving ? '保存中...' : '保存'}
+          {saving ? "保存中..." : "保存"}
         </button>
         <button
+          type="button"
           onClick={handleReset}
           disabled={saving || selecting}
           className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"

@@ -6,11 +6,7 @@ import { requireExistingDirectoryEnv } from "@/lib/runtime-config";
 import type { ToolContext } from "@/types/tools";
 import { runEvidenceLoop } from "./evidence-loop";
 import { loadLlmConfig } from "./llm-config";
-import {
-  createAgentRunLogger,
-  logStage,
-  summarizeQuestion,
-} from "./run-logger";
+import { createAgentRunLogger, logStage, summarizeQuestion } from "./run-logger";
 
 export interface AgentResult {
   response: Response;

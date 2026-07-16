@@ -10,17 +10,24 @@ interface ScreenshotThumbnailProps {
   onClick?: () => void;
 }
 
-export function ScreenshotThumbnail({ src, alt = "截图", className, onClick }: ScreenshotThumbnailProps) {
+export function ScreenshotThumbnail({
+  src,
+  alt = "截图",
+  className,
+  onClick,
+}: ScreenshotThumbnailProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
 
   return (
-    <div
+    <button
+      type="button"
       className={cn(
         "relative overflow-hidden rounded-md border cursor-pointer hover:ring-2 hover:ring-primary transition-all",
-        className
+        className,
       )}
       onClick={onClick}
+      disabled={!onClick}
     >
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
@@ -37,7 +44,7 @@ export function ScreenshotThumbnail({ src, alt = "截图", className, onClick }:
           alt={alt}
           className={cn(
             "w-full h-auto object-cover transition-opacity",
-            isLoading ? "opacity-0" : "opacity-100"
+            isLoading ? "opacity-0" : "opacity-100",
           )}
           onLoad={() => setIsLoading(false)}
           onError={() => {
@@ -46,6 +53,6 @@ export function ScreenshotThumbnail({ src, alt = "截图", className, onClick }:
           }}
         />
       )}
-    </div>
+    </button>
   );
 }

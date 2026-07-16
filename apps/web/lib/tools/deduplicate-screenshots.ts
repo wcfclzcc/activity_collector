@@ -1,5 +1,5 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
 import { ActivityRepository } from "@/lib/repository";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const deduplicateScreenshotsSchema: ToolDefinition = {
   name: "deduplicateScreenshots",
@@ -16,7 +16,7 @@ export const deduplicateScreenshotsSchema: ToolDefinition = {
 
 export function deduplicateScreenshots(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = String(args.range_id || "");
   const threshold = Math.min(Math.max(Number(args.similarity_threshold) || 6, 1), 20);

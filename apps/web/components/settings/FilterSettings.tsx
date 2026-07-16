@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
-import { useElectron } from '@/components/electron-provider';
+import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useElectron } from "@/components/electron-provider";
 
 interface FilterSettingsProps {
   onConfigChange?: () => void;
@@ -18,7 +18,7 @@ interface RunningApplicationItem {
 
 function normalizeProcessName(name: string): string {
   const trimmed = name.trim();
-  return trimmed.toLowerCase().endsWith('.exe') ? trimmed : `${trimmed}.exe`;
+  return trimmed.toLowerCase().endsWith(".exe") ? trimmed : `${trimmed}.exe`;
 }
 
 function uniqueProcessNames(names: string[]): string[] {
@@ -33,7 +33,7 @@ function uniqueProcessNames(names: string[]): string[] {
     seen.add(key);
     result.push(name);
   }
-  return result.sort((a, b) => a.localeCompare(b, 'en-US'));
+  return result.sort((a, b) => a.localeCompare(b, "en-US"));
 }
 
 export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
@@ -56,42 +56,42 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
     [ignoredProcessNames, runningProcessNameSet],
   );
 
-  useEffect(() => {
-    if (isElectron && window.electron) {
-      loadInitialData();
-    } else {
-      setLoading(false);
-    }
-  }, [isElectron]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
     const result = await window.electron!.collector.getConfig();
     if (!result.success || !result.data) {
-      throw new Error(result.error || '加载配置失败');
+      throw new Error(result.error || "加载配置失败");
     }
     setIgnoredProcessNames(uniqueProcessNames(result.data.ignore_process_names || []));
-  };
+  }, []);
 
-  const loadApplications = async () => {
+  const loadApplications = useCallback(async () => {
     const result = await window.electron!.collector.listApplications();
     if (!result.success || !result.data) {
-      throw new Error(result.error || '读取进程列表失败');
+      throw new Error(result.error || "读取进程列表失败");
     }
     setApplications(result.data);
-  };
+  }, []);
 
-  const loadInitialData = async () => {
+  const loadInitialData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       await loadConfig();
       await loadApplications();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载进程过滤配置失败');
+      setError(err instanceof Error ? err.message : "加载进程过滤配置失败");
     } finally {
       setLoading(false);
     }
-  };
+  }, [loadApplications, loadConfig]);
+
+  useEffect(() => {
+    if (isElectron && window.electron) {
+      loadInitialData();
+    } else {
+      setLoading(false);
+    }
+  }, [isElectron, loadInitialData]);
 
   const refreshApplications = async () => {
     if (!isElectron || !window.electron) {
@@ -102,15 +102,14 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
       setError(null);
       await loadApplications();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '刷新进程列表失败');
+      setError(err instanceof Error ? err.message : "刷新进程列表失败");
     } finally {
       setRefreshing(false);
     }
   };
 
-  const isIgnored = (processName: string) => (
-    ignoredProcessNames.some((name) => name.toLowerCase() === processName.toLowerCase())
-  );
+  const isIgnored = (processName: string) =>
+    ignoredProcessNames.some((name) => name.toLowerCase() === processName.toLowerCase());
 
   const toggleProcessName = (processName: string, checked: boolean) => {
     const normalized = normalizeProcessName(processName);
@@ -118,11 +117,15 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
       setIgnoredProcessNames((current) => uniqueProcessNames([...current, normalized]));
       return;
     }
-    setIgnoredProcessNames((current) => current.filter((name) => name.toLowerCase() !== normalized.toLowerCase()));
+    setIgnoredProcessNames((current) =>
+      current.filter((name) => name.toLowerCase() !== normalized.toLowerCase()),
+    );
   };
 
   const removeOfflineProcessName = (processName: string) => {
-    setIgnoredProcessNames((current) => current.filter((name) => name.toLowerCase() !== processName.toLowerCase()));
+    setIgnoredProcessNames((current) =>
+      current.filter((name) => name.toLowerCase() !== processName.toLowerCase()),
+    );
   };
 
   const handleSave = async () => {
@@ -134,13 +137,13 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.updateConfig('filter', {
+      const result = await window.electron.collector.updateConfig("filter", {
         ignore_process_names: uniqueProcessNames(ignoredProcessNames),
         ignore_pids: [],
       });
 
       if (!result.success) {
-        throw new Error(result.error || '保存失败');
+        throw new Error(result.error || "保存失败");
       }
 
       setIgnoredProcessNames(uniqueProcessNames(ignoredProcessNames));
@@ -148,7 +151,7 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
       onConfigChange?.();
       setTimeout(() => setSuccess(false), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存配置时出错');
+      setError(err instanceof Error ? err.message : "保存配置时出错");
     } finally {
       setSaving(false);
     }
@@ -163,9 +166,9 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
       setError(null);
       setSuccess(false);
 
-      const result = await window.electron.collector.resetConfig('filter');
+      const result = await window.electron.collector.resetConfig("filter");
       if (!result.success) {
-        throw new Error(result.error || '重置失败');
+        throw new Error(result.error || "重置失败");
       }
 
       await loadConfig();
@@ -173,7 +176,7 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
       onConfigChange?.();
       setTimeout(() => setSuccess(false), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '重置配置时出错');
+      setError(err instanceof Error ? err.message : "重置配置时出错");
     } finally {
       setSaving(false);
     }
@@ -202,14 +205,14 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
           disabled={refreshing || saving}
           className="inline-flex items-center gap-2 rounded-md bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <RefreshCw className={`size-4 ${refreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
           刷新
         </button>
       </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label className="block text-sm font-medium text-gray-700">当前有窗口的应用</label>
+          <span className="block text-sm font-medium text-gray-700">当前有窗口的应用</span>
           <span className="text-sm text-gray-500">已选 {ignoredProcessNames.length} 个</span>
         </div>
 
@@ -237,10 +240,12 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
                       </span>
                       <span className="mt-1 block truncate text-xs text-gray-500">
                         {app.processName} · PID {app.pid}
-                        {app.windowTitle ? ` · ${app.windowTitle}` : ''}
+                        {app.windowTitle ? ` · ${app.windowTitle}` : ""}
                       </span>
                       {app.path && (
-                        <span className="mt-1 block truncate text-xs text-gray-400">{app.path}</span>
+                        <span className="mt-1 block truncate text-xs text-gray-400">
+                          {app.path}
+                        </span>
                       )}
                     </span>
                   </label>
@@ -253,7 +258,7 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
 
       {offlineProcessNames.length > 0 && (
         <div className="space-y-2">
-          <label className="block text-sm font-medium text-gray-700">未运行但仍会过滤</label>
+          <span className="block text-sm font-medium text-gray-700">未运行但仍会过滤</span>
           <div className="flex flex-wrap gap-2">
             {offlineProcessNames.map((name) => (
               <span
@@ -294,7 +299,7 @@ export function FilterSettings({ onConfigChange }: FilterSettingsProps) {
           disabled={saving}
           className="rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {saving ? '保存中...' : '保存'}
+          {saving ? "保存中..." : "保存"}
         </button>
         <button
           type="button"

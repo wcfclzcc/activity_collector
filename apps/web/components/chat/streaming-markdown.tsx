@@ -16,16 +16,14 @@ export function StreamingMarkdown({ content, isStreaming, className }: Streaming
     if (isStreaming && containerRef.current) {
       containerRef.current.scrollTop = containerRef.current.scrollHeight;
     }
-  }, [content, isStreaming]);
+  }, [isStreaming]);
 
   return (
     <div
       ref={containerRef}
-      className={cn("prose prose-sm dark:prose-invert max-w-none", className)}
+      className={cn("prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap", className)}
     >
-      {content.split("\n").map((line, i) => (
-        <p key={i}>{line}</p>
-      ))}
+      {content}
       {isStreaming && <span className="animate-pulse">▊</span>}
     </div>
   );

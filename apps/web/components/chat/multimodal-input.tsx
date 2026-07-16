@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface MultimodalInputProps {
   onSubmit: (message: string) => void;
@@ -23,13 +23,7 @@ export function MultimodalInput({ onSubmit, isLoading, className }: MultimodalIn
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className={cn(
-        "flex items-end gap-2 border-t p-4",
-        className
-      )}
-    >
+    <form onSubmit={handleSubmit} className={cn("flex items-end gap-2 border-t p-4", className)}>
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}

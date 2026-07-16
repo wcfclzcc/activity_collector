@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { convertUiMessages } from "../convert-ui-messages";
 import { isReasoningMessageType, Messages } from "../messages";
 
 describe("chat message planning summaries", () => {
@@ -33,5 +34,33 @@ describe("chat message planning summaries", () => {
 
     expect(html).toContain("分析计划");
     expect(html).toContain("证据检查");
+  });
+
+  it("merges tool input and output parts into one display message with a unique id", () => {
+    const converted = convertUiMessages([
+      {
+        id: "assistant-1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-resolve_time_range",
+            toolCallId: "resolve_range",
+            state: "input-available",
+            input: { question: "最近一个月" },
+          },
+          {
+            type: "tool-resolve_time_range",
+            toolCallId: "resolve_range",
+            state: "output-available",
+            output: { range_id: "range_1" },
+          },
+        ],
+      },
+    ] as never);
+
+    expect(converted).toHaveLength(1);
+    expect(converted[0].id).toBe("assistant-1-resolve_range");
+    expect(converted[0].toolInput).toEqual({ question: "最近一个月" });
+    expect(converted[0].toolOutput).toEqual({ range_id: "range_1" });
   });
 });

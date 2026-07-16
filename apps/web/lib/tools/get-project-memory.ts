@@ -22,7 +22,7 @@ export function getProjectMemory(
   args: Record<string, unknown>,
 ): Record<string, unknown> {
   const query = String(args.query || "").trim();
-  if (!query) return { error: "getProjectMemory requires query" };
+  if (!query) throw new Error("getProjectMemory requires query");
   const range = rangeFromArgs(context, args);
   return new MemoryEngine({ db: context.db, now: context.now }).getProjectContext(
     query,

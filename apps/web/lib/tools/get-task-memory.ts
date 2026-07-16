@@ -22,7 +22,7 @@ export function getTaskMemory(
   args: Record<string, unknown>,
 ): Record<string, unknown> {
   const projectId = String(args.project_id || "").trim();
-  if (!projectId) return { error: "getTaskMemory requires project_id" };
+  if (!projectId) throw new Error("getTaskMemory requires project_id");
   return new MemoryEngine({ db: context.db, now: context.now }).getTaskContext(
     projectId,
     rangeFromArgs(context, args),

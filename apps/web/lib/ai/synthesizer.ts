@@ -10,7 +10,7 @@ import type {
   PlanningResult,
 } from "./plan-schema";
 import { finalAnswerDraftSchema } from "./plan-schema";
-import { logStage, type AgentRunLogger } from "./run-logger";
+import { type AgentRunLogger, logStage } from "./run-logger";
 
 export async function synthesizeAnswer(input: {
   question: string;

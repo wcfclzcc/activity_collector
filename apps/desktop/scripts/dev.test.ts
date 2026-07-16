@@ -14,6 +14,22 @@ const storagePaths: CollectorStoragePaths = {
 };
 
 describe('startNextDev', () => {
+  it('resolves when the selected port is listening before Next prints Ready', async () => {
+    const port = await findAvailablePort(42140);
+
+    await expect(
+      startNextDev(port, storagePaths, {
+        command: process.execPath,
+        args: [
+          '-e',
+          "eval(Buffer.from('Y29uc3QgaHR0cD1yZXF1aXJlKCdub2RlOmh0dHAnKTtjb25zdCBwb3J0PU51bWJlcihwcm9jZXNzLmFyZ3ZbMV0pO2NvbnN0IHNlcnZlcj1odHRwLmNyZWF0ZVNlcnZlcigocmVxLHJlcyk9PnJlcy5lbmQoJ29rJykpO3NlcnZlci5saXN0ZW4ocG9ydCwnMTI3LjAuMC4xJywoKT0+c2V0VGltZW91dCgoKT0+Y29uc29sZS5sb2coJ1JlYWR5JyksMTAwMCkpO3NldFRpbWVvdXQoKCk9PnNlcnZlci5jbG9zZSgoKT0+cHJvY2Vzcy5leGl0KDApKSwxNTAwKTs=','base64').toString())",
+          port.toString(),
+        ],
+        timeoutMs: 500,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
   it('rejects when the Next process exits before the selected port is listening', async () => {
     const port = await findAvailablePort(42100);
 

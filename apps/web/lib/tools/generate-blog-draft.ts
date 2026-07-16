@@ -1,6 +1,6 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
 import { ActivityRepository } from "@/lib/repository";
 import { formatLocalTime } from "@/lib/time-format";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const generateBlogDraftSchema: ToolDefinition = {
   name: "generateBlogDraft",
@@ -22,7 +22,7 @@ export const generateBlogDraftSchema: ToolDefinition = {
 
 export function generateBlogDraft(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = String(args.range_id || "");
   const topic = String(args.topic || args.query || "");
@@ -45,7 +45,7 @@ export function generateBlogDraft(
   }
 
   const timeline = segments.map(
-    (s) => `- ${formatLocalTime(s.start)} ${s.processName}: ${s.windowTitle.substring(0, 60)}`
+    (s) => `- ${formatLocalTime(s.start)} ${s.processName}: ${s.windowTitle.substring(0, 60)}`,
   );
 
   return {

@@ -1,11 +1,7 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
-import { parseTimeRange } from "@/lib/time-parser";
 import { ActivityRepository } from "@/lib/repository";
-import {
-  LOCAL_TIME_ZONE,
-  formatLocalDateTime,
-  maybeFormatLocalDateTime,
-} from "@/lib/time-format";
+import { formatLocalDateTime, LOCAL_TIME_ZONE, maybeFormatLocalDateTime } from "@/lib/time-format";
+import { parseTimeRange } from "@/lib/time-parser";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const resolveTimeRangeSchema: ToolDefinition = {
   name: "resolve_time_range",
@@ -26,7 +22,7 @@ export const resolveTimeRangeSchema: ToolDefinition = {
 
 export function resolveTimeRange(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const question = String(args.question || "");
   const defaultRecentDays = Number(args.default_recent_days) || 7;

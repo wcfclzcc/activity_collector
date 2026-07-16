@@ -1,7 +1,7 @@
-import { eq, desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import type { Conversation, ConversationPreview, Message } from "@/types/conversation";
 import { getDb } from "./index";
-import { conversations, messages, analysisCache } from "./schema";
-import type { Conversation, Message, ConversationPreview } from "@/types/conversation";
+import { analysisCache, conversations, messages } from "./schema";
 
 // 生成本地时间字符串（不带时区后缀）
 function toLocalISOString(date: Date): string {
@@ -12,10 +12,7 @@ function toLocalISOString(date: Date): string {
 
 // ============ 对话相关查询 ============
 
-export async function createConversation(
-  id: string,
-  question: string
-): Promise<Conversation> {
+export async function createConversation(id: string, question: string): Promise<Conversation> {
   const db = getDb();
   const now = toLocalISOString(new Date());
 
@@ -42,7 +39,12 @@ export async function createConversation(
 
 export async function updateConversation(
   id: string,
-  updates: Partial<Pick<Conversation, "answer" | "intent" | "status" | "toolCallsCount" | "timeRangeStart" | "timeRangeEnd">>
+  updates: Partial<
+    Pick<
+      Conversation,
+      "answer" | "intent" | "status" | "toolCallsCount" | "timeRangeStart" | "timeRangeEnd"
+    >
+  >,
 ): Promise<void> {
   const db = getDb();
   await db
@@ -56,11 +58,7 @@ export async function updateConversation(
 
 export async function getConversation(id: string): Promise<Conversation | null> {
   const db = getDb();
-  const result = await db
-    .select()
-    .from(conversations)
-    .where(eq(conversations.id, id))
-    .limit(1);
+  const result = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
 
   if (!result[0]) return null;
 
@@ -74,7 +72,7 @@ export async function getConversation(id: string): Promise<Conversation | null> 
 
 export async function listConversations(
   limit = 20,
-  offset = 0
+  offset = 0,
 ): Promise<{ conversations: ConversationPreview[]; total: number }> {
   const db = getDb();
 
@@ -124,7 +122,7 @@ export async function createMessage(
   content: string,
   toolName?: string,
   toolInput?: Record<string, unknown>,
-  toolOutput?: Record<string, unknown>
+  toolOutput?: Record<string, unknown>,
 ): Promise<Message> {
   const db = getDb();
   const now = toLocalISOString(new Date());
@@ -190,7 +188,7 @@ export async function setCache(
   cacheResult: Record<string, unknown>,
   inputHash?: string,
   timeRangeStart?: string,
-  timeRangeEnd?: string
+  timeRangeEnd?: string,
 ): Promise<void> {
   const db = getDb();
   const now = toLocalISOString(new Date());

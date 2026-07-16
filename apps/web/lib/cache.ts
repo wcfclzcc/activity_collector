@@ -9,10 +9,10 @@ export class CacheManager {
           acc[key] = params[key];
           return acc;
         },
-        {} as Record<string, unknown>
+        {} as Record<string, unknown>,
       );
 
-    const hash = this.simpleHash(JSON.stringify(sorted));
+    const hash = CacheManager.simpleHash(JSON.stringify(sorted));
     return `${toolName}:${hash}`;
   }
 
@@ -26,7 +26,7 @@ export class CacheManager {
     result: Record<string, unknown>,
     inputHash?: string,
     timeRangeStart?: string,
-    timeRangeEnd?: string
+    timeRangeEnd?: string,
   ): Promise<void> {
     await setCache(key, cacheType, result, inputHash, timeRangeStart, timeRangeEnd);
   }

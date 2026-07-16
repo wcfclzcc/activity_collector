@@ -307,19 +307,52 @@ describe("evidence loop", () => {
     expect(handlers.resolve_time_range).not.toHaveBeenCalled();
   });
 
-  it("rejects relative time ranges unless the model explicitly supplies defaultRecentDays", async () => {
+  it("asks for clarification when a relative time range is vague instead of crashing", async () => {
     vi.mocked(generateText).mockResolvedValueOnce(
       understanding({
         timeRange: { status: "relative", query: "最近" },
       }) as never,
     );
 
-    await expect(
-      runEvidenceLoop({
-        question: "最近我做了什么？",
-        context,
-      }),
-    ).rejects.toThrow("relative time range requires explicit defaultRecentDays");
+    const result = await runEvidenceLoop({
+      question: "最近主要在做哪些项目",
+      context,
+    });
+
+    expect(result.toolCallsCount).toBe(0);
+    expect(result.draft.content).toContain("哪个时间范围");
+    expect(handlers.resolve_time_range).not.toHaveBeenCalled();
+  });
+
+  it("accepts explicit relative ranges like 最近一个月 without forcing defaultRecentDays", async () => {
+    const answer = "## 结论\n最近一个月的项目进展有真实活动证据。";
+    vi.mocked(generateText)
+      .mockResolvedValueOnce(
+        understanding({
+          intent: "project_progress",
+          timeRange: { status: "relative", query: "最近一个月" },
+          target: { project: "activity_collector", keywords: ["activity_collector"] },
+        }) as never,
+      )
+      .mockResolvedValueOnce(
+        decision({
+          status: "ready_to_answer",
+          reasoning: "初始探测结果足够回答。",
+          nextToolCalls: [],
+          answerPlan: ["总结项目进度"],
+        }) as never,
+      )
+      .mockResolvedValueOnce(text(answer) as never)
+      .mockResolvedValueOnce(claims(answer, ["project_memory"]) as never);
+
+    const result = await runEvidenceLoop({
+      question: "最近一个月，做了哪些项目，大概什么进展",
+      context,
+    });
+
+    expect(result.understanding.timeRange.query).toBe("最近一个月");
+    expect(handlers.resolve_time_range).toHaveBeenCalledWith({ question: "最近一个月" });
+    expect(result.draft.content).toContain("最近一个月");
   });
 
   it("accepts explicit relative ranges like 最近十天 without forcing a defaultRecentDays fallback", async () => {
@@ -397,7 +430,7 @@ describe("evidence loop", () => {
       .mockResolvedValueOnce(
         understanding({
           intent: "memory_correction",
-          activityQuestion: true,
+          activityQuestion: false,
           timeRange: { status: "not_required" },
           correction: {
             incorrectAlias: "这个",
@@ -429,5 +462,26 @@ describe("evidence loop", () => {
       correction_text: "这个不是小程序，是 homework-parent",
     });
     expect(result.evidence[0].toolName).toBe("applyUserCorrection");
+  });
+
+  it("asks for intent clarification instead of throwing when a non-query is misclassified with an activity intent", async () => {
+    vi.mocked(generateText).mockResolvedValueOnce(
+      understanding({
+        intent: "project_progress",
+        activityQuestion: false,
+        timeRange: { status: "not_required" },
+        target: { project: "homework-parent", keywords: ["homework-parent", "homework-teacher"] },
+      }) as never,
+    );
+
+    const result = await runEvidenceLoop({
+      question:
+        "homework-parent是家长端的，homework-teacher是教师端的，目前都是开发差不多了的，家长端联调完了，教师端还在优化，有些地方也没有联调完成",
+      context,
+    });
+
+    expect(result.toolCallsCount).toBe(0);
+    expect(result.draft.content).toContain("项目记忆修正");
+    expect(handlers.resolve_time_range).not.toHaveBeenCalled();
   });
 });

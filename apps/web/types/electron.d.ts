@@ -2,7 +2,7 @@
 
 interface ProcessState {
   name: string;
-  status: 'starting' | 'running' | 'paused' | 'error' | 'stopped';
+  status: "starting" | "running" | "paused" | "error" | "stopped";
   pid?: number;
   port?: number;
   uptime: number;
@@ -30,7 +30,7 @@ interface AppConfig {
   preferences: {
     autoLaunch: boolean;
     minimizeToTray: boolean;
-    logLevel: 'debug' | 'info' | 'warn' | 'error';
+    logLevel: "debug" | "info" | "warn" | "error";
   };
   onboarding: {
     completed: boolean;
@@ -92,8 +92,8 @@ interface UpdateInfo {
 
 interface LogEntry {
   timestamp: number;
-  level: 'debug' | 'info' | 'warn' | 'error';
-  source: 'main' | 'collector' | 'nextjs';
+  level: "debug" | "info" | "warn" | "error";
+  source: "main" | "collector" | "nextjs";
   message: string;
   details?: unknown;
 }
@@ -105,11 +105,24 @@ interface ElectronAPI {
     restart: () => Promise<ProcessState>;
     status: () => Promise<ProcessState>;
     getConfig: () => Promise<{ success: boolean; data?: CollectorConfig; error?: string }>;
-    listApplications: () => Promise<{ success: boolean; data?: RunningApplication[]; error?: string }>;
-    updateConfig: (section: string, config: Record<string, any>) => Promise<{ success: boolean; requiresRestart?: boolean; error?: string }>;
+    listApplications: () => Promise<{
+      success: boolean;
+      data?: RunningApplication[];
+      error?: string;
+    }>;
+    updateConfig: (
+      section: string,
+      config: Record<string, any>,
+    ) => Promise<{ success: boolean; requiresRestart?: boolean; error?: string }>;
     resetConfig: (section?: string) => Promise<{ success: boolean; error?: string }>;
-    selectStorageRoot: (defaultPath?: string) => Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }>;
-    validateConfig: (section: string, key: string, value: any) => Promise<{ success: boolean; valid?: boolean; error?: string; clampedValue?: any }>;
+    selectStorageRoot: (
+      defaultPath?: string,
+    ) => Promise<{ success: boolean; canceled?: boolean; path?: string; error?: string }>;
+    validateConfig: (
+      section: string,
+      key: string,
+      value: any,
+    ) => Promise<{ success: boolean; valid?: boolean; error?: string; clampedValue?: any }>;
   };
   config: {
     get: () => Promise<AppConfig>;

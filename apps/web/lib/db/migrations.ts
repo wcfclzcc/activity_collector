@@ -118,6 +118,19 @@ export function runWebMigrations(db: Database.Database) {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS project_annotations (
+      project_id TEXT PRIMARY KEY REFERENCES projects(id),
+      display_name TEXT,
+      status TEXT,
+      summary TEXT,
+      aliases_json TEXT NOT NULL DEFAULT '[]',
+      correction_note TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+      updated_at TEXT DEFAULT (datetime('now')) NOT NULL
+    )
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS task_memory (
       task_id TEXT PRIMARY KEY REFERENCES tasks(id),
       summary TEXT NOT NULL,
@@ -191,10 +204,15 @@ export function runWebMigrations(db: Database.Database) {
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_entity_aliases_unique ON entity_aliases(entity_type, alias)`,
   );
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_project_title ON tasks(project_id, title)`);
-  db.exec(`CREATE INDEX IF NOT EXISTS idx_project_updates_project_date ON project_updates(project_id, date)`);
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS idx_project_updates_project_date ON project_updates(project_id, date)`,
+  );
   db.exec(`CREATE INDEX IF NOT EXISTS idx_task_updates_task_date ON task_updates(task_id, date)`);
   db.exec(
     `CREATE INDEX IF NOT EXISTS idx_memory_evidence_memory ON memory_evidence_refs(memory_type, memory_id)`,
   );
   db.exec(`CREATE INDEX IF NOT EXISTS idx_memory_runs_date_status ON memory_runs(date, status)`);
+  db.exec(
+    `CREATE INDEX IF NOT EXISTS idx_project_annotations_updated ON project_annotations(updated_at)`,
+  );
 }

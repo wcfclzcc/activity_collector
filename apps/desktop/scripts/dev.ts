@@ -18,6 +18,7 @@ const PROJECT_ROOT = path.resolve(ELECTRON_DIR, '../..');
 const WEB_DIR = path.resolve(ELECTRON_DIR, '../web');
 const COLLECTOR_CONFIG_FILE = 'activity_collector.config.json';
 const LOCAL_APP_DATA_DIR_NAME = 'Activity Intelligence';
+const DEFAULT_NEXT_READY_TIMEOUT_MS = 60_000;
 
 let nextProcess: ChildProcess | null = null;
 let electronProcess: ChildProcess | null = null;
@@ -178,7 +179,7 @@ async function startNextDev(
 
     const command = options.command ?? 'npx';
     const args = options.args ?? ['next', 'dev', '-p', port.toString()];
-    const timeoutMs = options.timeoutMs ?? 30000;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_NEXT_READY_TIMEOUT_MS;
     const recentOutput: string[] = [];
     let settled = false;
     let readyCheckStarted = false;
@@ -223,10 +224,6 @@ async function startNextDev(
       log('next', msg);
       if (msg.includes('Another next dev server is already running')) {
         fail(`Next.js refused to start because another dev server is already running.\n${msg}`);
-        return;
-      }
-      if (msg.includes('Ready') || msg.includes('ready')) {
-        confirmReady();
       }
     };
 
@@ -247,6 +244,8 @@ async function startNextDev(
         CAPTURE_ROOT: storagePaths.captureRoot,
       },
     });
+
+    confirmReady();
 
     nextProcess.stdout?.on('data', (data) => {
       const msg = data.toString().trim();

@@ -30,4 +30,17 @@ describe("parseTimeRange", () => {
     expect(result.timeRange.start.getMonth()).toBe(5);
     expect(result.timeRange.start.getDate()).toBe(25);
   });
+
+  it("parses explicit recent month ranges", () => {
+    const result = parseTimeRange("最近一个月，做了哪些项目", new Date(2026, 6, 6, 18, 13));
+
+    expect(result.explicit).toBe(true);
+    expect(result.timeRange.label).toBe("最近1个月");
+    expect(result.timeRange.start.getFullYear()).toBe(2026);
+    expect(result.timeRange.start.getMonth()).toBe(5);
+    expect(result.timeRange.start.getDate()).toBe(7);
+    expect(result.timeRange.end.getFullYear()).toBe(2026);
+    expect(result.timeRange.end.getMonth()).toBe(6);
+    expect(result.timeRange.end.getDate()).toBe(6);
+  });
 });

@@ -10,10 +10,7 @@ interface ShimmerProps {
 
 export function Shimmer({ className, duration = 1, children }: ShimmerProps) {
   return (
-    <span
-      className={cn("animate-pulse", className)}
-      style={{ animationDuration: `${duration}s` }}
-    >
+    <span className={cn("animate-pulse", className)} style={{ animationDuration: `${duration}s` }}>
       {children || "思考中..."}
     </span>
   );

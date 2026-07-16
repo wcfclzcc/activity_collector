@@ -1,6 +1,6 @@
-import type { ToolDefinition, ToolContext } from "@/types/tools";
 import { ActivityRepository } from "@/lib/repository";
 import { formatLocalRange } from "@/lib/time-format";
+import type { ToolContext, ToolDefinition } from "@/types/tools";
 
 export const generateDailyReportSchema: ToolDefinition = {
   name: "generateDailyReport",
@@ -24,10 +24,10 @@ export const generateDailyReportSchema: ToolDefinition = {
 
 export function generateDailyReport(
   context: ToolContext,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
 ): Record<string, unknown> {
   const rangeId = String(args.range_id || "");
-  const style = String(args.style || "detailed");
+  const _style = String(args.style || "detailed");
 
   const range = context.ranges.get(rangeId);
   if (!range) {
@@ -50,7 +50,9 @@ export function generateDailyReport(
     .map(([app, seconds]) => ({
       app,
       minutes: Math.round(seconds / 60),
-      percentage: Math.round((seconds / segments.reduce((sum, s) => sum + s.durationSeconds, 0)) * 100),
+      percentage: Math.round(
+        (seconds / segments.reduce((sum, s) => sum + s.durationSeconds, 0)) * 100,
+      ),
     }));
 
   const mainActivities = segments
